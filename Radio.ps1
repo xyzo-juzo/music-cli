@@ -47,9 +47,11 @@
     умолчанию из папки Covers рядом со скриптом, стабильно выбранная по треку) и полоса
     времени с названием (заполненная часть полосы - случайного яркого цвета).
     Обложка рисуется крупно, больше половины ширины окна; клавиша C переключает четыре стиля:
-    "3D-обложка" (вращающаяся на полные 360° квадратная карточка на прозрачном фоне,
-    без звёзд, кольца и диска; спереди - обложка, сзади - та же обложка в тёмном холодном
-    тоне с рамкой, поэтому полный оборот 360° хорошо заметен; видна толщина),
+    "3D-обложка" (вращающаяся на полные 360° портретная карточка на прозрачном фоне -
+    чуть уже квадрата, 0.88 ширины от высоты, обложка вписана по высоте с центральным
+    кадрированием; без звёзд, кольца и диска; спереди - обложка, сзади - та же обложка
+    в тёмном холодном тоне с рамкой, поэтому полный оборот 360° хорошо заметен; видна
+    толщина),
     "арт" (квадратная обложка крупно, как настоящая картинка), "кассета" (ретро-кассета:
     корпус с винтами, бумажная этикетка с обложкой на месте картинки и окно с лентой и
     вращающимися бобинами) и "ASCII" (обложка из цветных символов, текстура 160x160,
@@ -61,7 +63,7 @@
     подстраивается под знакоместа терминала (RADIO_HD_ART=0 отключает HD-арт). Кадры HD-арта
     непрозрачные (фон = цвет терминала), поэтому при вращении и анимации новый кадр заменяет
     старый без очистки и мерцания. Radio.cmd сам открывает Windows Terminal, если он
-    установлен (RADIO_NO_WT=1 - запуск в текущей консоли).
+    установлен (RADIO_NO_WT=0 - запуск в текущей консоли).
     Если Sixel недоступен (классическая консоль, старый терминал), включается запасной
     символьный режим: в Windows Terminal (Cascadia Mono) и в классической консоли с
     установленным Cascadia Mono (шрифт переключается на время работы плеера и возвращается
@@ -6135,7 +6137,12 @@ namespace PsRadio {
             double c = Math.Cos(theta), s = Math.Sin(theta);
             double ac = Math.Abs(c), asn = Math.Abs(s);
             double Hf = S * 0.94;
-            double Wf = Hf * art.Width / (double)art.Height;
+            // 3D-обложка чуть уже квадрата: портретная карточка (0.88 ширины от высоты), обложка вписывается
+            // по высоте с небольшим центральным кадрированием по бокам (без искажения пропорций).
+            double texAspect = art.Width / (double)art.Height;
+            double Wf = Hf * 0.88;
+            double slabSrcX0 = 0.5 * (1.0 - Wf / (Hf * texAspect));
+            double slabSrcXW = Wf / (Hf * texAspect);
             double D = Math.Max(S * 0.09, 2.0);
             double fw = Wf * ac, strip = D * asn;
             double tw = fw + strip;
@@ -6161,8 +6168,8 @@ namespace PsRadio {
                     if (fw > 0.35 && rel >= face0 && rel < face1) {
                         double u0 = (rel - 0.5 - face0) / fw, u1 = (rel + 0.5 - face0) / fw;
                         if (u0 < 0) u0 = 0; if (u1 > 1) u1 = 1;
-                        int sx0 = clampInt((int)Math.Floor(u0 * aw), 0, aw - 1);
-                        int sx1 = clampInt((int)Math.Ceiling(u1 * aw), sx0 + 1, aw);
+                        int sx0 = clampInt((int)Math.Floor((slabSrcX0 + u0 * slabSrcXW) * aw), 0, aw - 1);
+                        int sx1 = clampInt((int)Math.Ceiling((slabSrcX0 + u1 * slabSrcXW) * aw), sx0 + 1, aw);
                         int sr = 0, sg = 0, sb = 0, cnt = 0;
                         for (int yy = sy0; yy < sy1; yy++) {
                             int row = yy * aw;
@@ -6219,7 +6226,12 @@ namespace PsRadio {
             double c = Math.Cos(theta), s = Math.Sin(theta);
             double ac = Math.Abs(c), asn = Math.Abs(s);
             double Hf = S * 0.94;
-            double Wf = Hf * art.Width / (double)art.Height;
+            // 3D-обложка чуть уже квадрата: портретная карточка (0.88 ширины от высоты), обложка вписывается
+            // по высоте с небольшим центральным кадрированием по бокам (без искажения пропорций).
+            double texAspect = art.Width / (double)art.Height;
+            double Wf = Hf * 0.88;
+            double slabSrcX0 = 0.5 * (1.0 - Wf / (Hf * texAspect));
+            double slabSrcXW = Wf / (Hf * texAspect);
             double D = Math.Max(S * 0.09, 2.0);
             double fw = Wf * ac, strip = D * asn;
             double tw = fw + strip;
@@ -6246,8 +6258,8 @@ namespace PsRadio {
                     if (fw > 0.35 && rel >= face0 && rel < face1) {
                         double u0 = (rel - 0.25 - face0) / fw, u1 = (rel + 0.25 - face0) / fw;
                         if (u0 < 0) u0 = 0; if (u1 > 1) u1 = 1;
-                        int sx0 = clampInt((int)Math.Floor(u0 * aw), 0, aw - 1);
-                        int sx1 = clampInt((int)Math.Ceiling(u1 * aw), sx0 + 1, aw);
+                        int sx0 = clampInt((int)Math.Floor((slabSrcX0 + u0 * slabSrcXW) * aw), 0, aw - 1);
+                        int sx1 = clampInt((int)Math.Ceiling((slabSrcX0 + u1 * slabSrcXW) * aw), sx0 + 1, aw);
                         int sr = 0, sg = 0, sb = 0, cnt = 0;
                         for (int yy = sy0; yy < sy1; yy++) {
                             int row = yy * aw;
@@ -6434,7 +6446,12 @@ namespace PsRadio {
             double c = Math.Cos(theta), s = Math.Sin(theta);
             double ac = Math.Abs(c), asn = Math.Abs(s);
             double Hf = S * 0.94;
-            double Wf = Hf * art.Width / (double)art.Height;
+            // 3D-обложка чуть уже квадрата: портретная карточка (0.88 ширины от высоты), обложка вписывается
+            // по высоте с небольшим центральным кадрированием по бокам (без искажения пропорций).
+            double texAspect = art.Width / (double)art.Height;
+            double Wf = Hf * 0.88;
+            double slabSrcX0 = 0.5 * (1.0 - Wf / (Hf * texAspect));
+            double slabSrcXW = Wf / (Hf * texAspect);
             double D = Math.Max(S * 0.09, 2.0);
             double fw = Wf * ac, strip = D * asn;
             double tw = fw + strip;
@@ -6460,8 +6477,8 @@ namespace PsRadio {
                     if (fw > 0.35 && rel >= face0 && rel < face1) {
                         double u0 = (rel - 0.5 - face0) / fw, u1 = (rel + 0.5 - face0) / fw;
                         if (u0 < 0) u0 = 0; if (u1 > 1) u1 = 1;
-                        int sx0 = clampInt((int)Math.Floor(u0 * aw), 0, aw - 1);
-                        int sx1 = clampInt((int)Math.Ceiling(u1 * aw), sx0 + 1, aw);
+                        int sx0 = clampInt((int)Math.Floor((slabSrcX0 + u0 * slabSrcXW) * aw), 0, aw - 1);
+                        int sx1 = clampInt((int)Math.Ceiling((slabSrcX0 + u1 * slabSrcXW) * aw), sx0 + 1, aw);
                         int sr = 0, sg = 0, sb = 0, cnt = 0;
                         for (int yy = sy0; yy < sy1; yy++) {
                             int row = yy * aw;
@@ -6766,7 +6783,12 @@ namespace PsRadio {
             double c = Math.Cos(theta), s = Math.Sin(theta);
             double ac = Math.Abs(c), asn = Math.Abs(s);
             double Hf = S * 0.94;
-            double Wf = Hf * art.Width / (double)art.Height;
+            // 3D-обложка чуть уже квадрата: портретная карточка (0.88 ширины от высоты), обложка вписывается
+            // по высоте с небольшим центральным кадрированием по бокам (без искажения пропорций).
+            double texAspect = art.Width / (double)art.Height;
+            double Wf = Hf * 0.88;
+            double slabSrcX0 = 0.5 * (1.0 - Wf / (Hf * texAspect));
+            double slabSrcXW = Wf / (Hf * texAspect);
             double D = Math.Max(S * 0.09, 2.0);
             double fw = Wf * ac, strip = D * asn;
             double tw = fw + strip;
@@ -6792,8 +6814,8 @@ namespace PsRadio {
                     if (fw > 0.35 && rel >= face0 && rel < face1) {
                         double u0 = (rel - 0.5 - face0) / fw, u1 = (rel + 0.5 - face0) / fw;
                         if (u0 < 0) u0 = 0; if (u1 > 1) u1 = 1;
-                        int sx0 = clampInt((int)Math.Floor(u0 * aw), 0, aw - 1);
-                        int sx1 = clampInt((int)Math.Ceiling(u1 * aw), sx0 + 1, aw);
+                        int sx0 = clampInt((int)Math.Floor((slabSrcX0 + u0 * slabSrcXW) * aw), 0, aw - 1);
+                        int sx1 = clampInt((int)Math.Ceiling((slabSrcX0 + u1 * slabSrcXW) * aw), sx0 + 1, aw);
                         int sr = 0, sg = 0, sb = 0, cnt = 0;
                         for (int yy = sy0; yy < sy1; yy++) {
                             int rr = yy * aw;
