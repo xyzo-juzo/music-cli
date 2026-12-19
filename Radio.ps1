@@ -1,7 +1,7 @@
 ﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
-    Своя музыка, VK Музыка и Яндекс Музыка в консоли PowerShell (Windows) с обложками, текстом песни и волной.
+    Своя музыка, VK Музыка и Яндекс Музыка в консоли PowerShell (Windows) с обложками, караоке и волной.
 
 .DESCRIPTION
     Консольный плеер с тремя вкладками (клавиша Tab переключает по кругу:
@@ -12,8 +12,8 @@
                     (или по F5), клавиша O открывает папку в Проводнике;
       * VK Музыка - ваш список аудио из ВКонтакте. Нужен токен VK (access token с правом audio):
                     введите его клавишей K на вкладке или параметром -VkToken. Токен хранится
-                    в файле vk-token.txt рядом со скриптом. Как получить токен - написано в файле
-                    VK-README.txt (создаётся рядом со скриптом) и на самой вкладке VK Музыка.
+                    в файле vk-token.txt рядом со скриптом. Как получить токен - нажмите K
+                    на вкладке VK Музыка (окно входа со ссылкой и вводом токена).
                     Клавиша W запускает "Мою волну": рекомендации VK (audio.getRecommendations),
                     а если метод недоступен или рекомендации закончились - ваши треки VK вперемешку.
                     Клавиша F (или /) ищет по вашему списку VK (фильтр по исполнителю/названию; пустой
@@ -25,7 +25,7 @@
                     (бесконечная очередь: следующие треки подгружаются автоматически). Enter - играть
                     выбранный трек, номер + Enter - по номеру, F5 - повторить поиск, R - перезапустить
                     трек/обновить волну, стрелки <-/-> - переключение треков. Нужен токен Яндекс Музыки
-                    (клавиша K на вкладке; хранится в yandex-token.txt; как получить - YANDEX-README.txt).
+                    (клавиша K на вкладке; хранится в yandex-token.txt; как получить - окно входа K).
                     Вход по коду (K -> ввести "код") даёт токен с автоматическим продлением, поэтому
                     токен не заканчивается и "Моя волна" может работать постоянно; при сбое связи
                     волна не выключается, а повторяет попытку и продолжает играть.
@@ -34,8 +34,8 @@
                     первый пункт окна возвращает результаты поиска. Для плейлистов нужен токен.
                     Поиск работает и без токена, но тогда Яндекс отдаёт только 30-секундные превью;
                     с токеном играют полные треки. Треки сохраняются в кэш (%TEMP%\PsRadioYandexCache)
-                    и играют через проигрыватель Windows; обложка - из альбома Яндекс Музыки, текст песни
-                    ищется как обычно. «Моя волна» каждый раз разная на одном и том же токене: плеер
+                    и играют через проигрыватель Windows; обложка - из альбома Яндекс Музыки, текст для
+                    караоке ищется как обычно. «Моя волна» каждый раз разная на одном и том же токене: плеер
                     продолжает цепочку (queue + фидбек trackStarted/trackFinished/skip), меняет настройки
                     станции (настроение и разнообразие) и не повторяет недавно игравшие треки (до 100 на токен).
 
@@ -61,7 +61,7 @@
     непрозрачные (фон = цвет терминала), поэтому при вращении и анимации новый кадр заменяет
     старый без очистки и мерцания. Radio.cmd сам открывает Windows Terminal, если он
     установлен (RADIO_NO_WT=1 - запуск в текущей консоли). Кнопка Radio (Radio-Setup.exe или
-    Radio.vbs рядом со скриптом, либо ярлык Radio.lnk) запускает Radio.ps1 -Launch: скрытый
+    ярлык Radio.lnk) запускает Radio.ps1 -Launch: скрытый
     PowerShell сам находит Windows Terminal (wt.exe в PATH или в %LOCALAPPDATA%\Microsoft\WindowsApps)
     и открывает плеер в нём, а если wt.exe недоступен - открывает обычное окно PowerShell
     с плеером (без cmd и без ошибок с путём wt.exe). Radio-Setup.exe при отсутствии Windows
@@ -76,10 +76,12 @@
     ▀▄█. "ASCII" остаётся символьным стилем в любом терминале.
     В узком окне - обычный текстовый вид. Активная вкладка выделяется белым текстом.
 
-    Клавиша L (или Д) включает режим текста песни: по центру сверху - большая чёткая
+    Клавиша L (или Д) включает режим караоке: по центру сверху - большая чёткая
     3D-обложка без фона, под ней - текст песни (текущая строка яркая, соседние
     приглушены; при обновлении времени текст не перерисовывается и не моргает), внизу -
-    волна-эквалайзер (из полублоков ▄ █ - без символов, которых нет в шрифте), показывающая ритм музыки. Текст берётся из тегов файла (ID3v2 USLT /
+    волна-эквалайзер (из полублоков ▄ █ - без символов, которых нет в шрифте), показывающая ритм музыки.
+    В караоке клавиша C переключает его собственный вид: обложка сверху / слева обложка,
+    справа текст (общий стиль обложки при этом не меняется). Текст берётся из тегов файла (ID3v2 USLT /
     TXXX Lyrics, FLAC LYRICS) или из файла с тем же именем .lrc (синхронизация по времени) /
     .txt рядом с песней; если вложенного текста нет - плеер ищет его в интернете (LRCLIB
     API: синхронизированный или обычный текст, кэш в %TEMP%\PsRadioLyricsCache). Если
@@ -102,9 +104,10 @@
     Полная справка по всем клавишам, сочетаниям и действиям - клавиша F1 или ? (в трее - меню
     значка с подсказками горячих клавиш, включая "Заново" (Alt+G) и "Моя волна" (Alt+W)).
     Клавиша K открывает окно входа в аккаунт: Enter открывает браузер (Яндекс - OAuth-ссылка
-    способа 2 для получения токена, VK - страницу авторизации), Tab позволяет вставить токен
+    для получения токена, VK - страницу авторизации), Tab позволяет вставить токен
     вручную, Esc - отмена. На вкладке Яндекс Музыка при входе с токеном автоматически
-    показываются лайкнутые треки ("Мне нравится").
+    показываются лайкнутые треки ("Мне нравится"). Клавиша M не используется (без звука -
+    Alt+M или пункт в меню трея).
 
     Клавиша E переключает режим повтора: весь список -> один текущий трек -> повтор выключен.
     Клавиша Z включает/выключает перемешивание: следующие треки выбираются случайно, без
@@ -182,7 +185,7 @@ param(
     [switch]$Launch
 )
 
-# -Launch: режим кнопки запуска (Radio.vbs / ярлык Radio.lnk). Скрытый процесс PowerShell сам находит Windows Terminal
+# -Launch: режим кнопки запуска (Radio-Setup.exe / ярлык Radio.lnk). Скрытый процесс PowerShell сам находит Windows Terminal
 # (wt.exe в PATH или в %LOCALAPPDATA%\Microsoft\WindowsApps) и открывает плеер в нём (PowerShell напрямую, без cmd);
 # если Windows Terminal не найден или не запустился - открывает обычное окно PowerShell с плеером. Ошибок с путём wt.exe нет.
 if ($Launch) {
@@ -248,7 +251,6 @@ $script:KeyActions = @{
     'n' = 'next'; 'т' = 'next'
     'p' = 'prev'; 'з' = 'prev'
     's' = 'stop'; 'ы' = 'stop'
-    'm' = 'mute'; 'ь' = 'mute'
     'r' = 'reconnect'; 'к' = 'reconnect'
     'o' = 'openfolder'; 'щ' = 'openfolder'
     'k' = 'vktoken'; 'л' = 'vktoken'
@@ -529,72 +531,6 @@ function Set-VkToken {
     return $t
 }
 
-function Initialize-VkReadme {
-    try {
-        $lines = @(
-            'VK Музыка в Radio.ps1 - как получить токен (API key)'
-            ''
-            'Токен нужен для доступа к вашему списку аудио VK (метод audio.get).'
-            ''
-            'ВАЖНО: VK отключил доступ к аудио для приложения Kate Mobile, поэтому токены,'
-            'полученные по старой инструкции (client_id=2685278), теперь дают ошибку'
-            '"Unknown method passed" (код 3). Используйте ссылки ниже.'
-            ''
-            '1. Откройте в браузере, где вы вошли в VK, ссылку N1 (клиент VK Музыка):'
-            ''
-            "   $($script:VkAuthUrl)"
-            ''
-            '2. Разрешите доступ приложению (в правах должно быть "Аудио" / audio, offline).'
-            '   Вас перебросит на пустую страницу oauth.vk.com/blank.html.'
-            '3. Скопируйте из адресной строки значение параметра access_token=...'
-            '   (всё, что идёт после access_token= и до знака &).'
-            '4. Запустите Radio.ps1, перейдите на вкладку "VK Музыка" (клавиша Tab)'
-            '   и нажмите K - откроется окно входа: Enter откроет браузер, Tab позволит вставить токен.'
-            '   Либо запустите: .\Radio.ps1 -VkToken "ВАШ_ТОКЕН"'
-            ''
-            'Если ссылка N1 не подошла (ошибка "токен не подходит для аудио" или'
-            '"Access denied"), попробуйте ссылку N2 (клиент Маруся):'
-            ''
-            "   $($script:VkAuthUrlAlt)"
-            ''
-            'Токен сохраняется в файле vk-token.txt рядом со скриптом в открытом виде.'
-            'Никому его не передавайте: он даёт доступ к вашему аккаунту VK.'
-            'Чтобы сменить токен - нажмите K на вкладке VK Музыка.'
-            ''
-            'Что умеет вкладка VK Музыка:'
-            '- W - "Моя волна" (рекомендации VK, а если недоступны - ваши треки вперемешку).'
-            '- F (или /) - поиск по своему списку VK (фильтр по исполнителю/названию; пустой ввод - сброс).'
-            '- B - отдельное окно ваших плейлистов VK: стрелки/PgUp/PgDn/колесо - выбор, Enter - загрузить, F5 - обновить, Esc или B - закрыть.'
-            ''
-            'Клавиши и действия (буквы работают и в русской раскладке):'
-            '- Tab - сменить вкладку (Плейлист / VK Музыка / Яндекс Музыка).'
-            '- Enter или цифры + Enter - играть выбранный трек или трек по номеру (Backspace - стереть номер).'
-            '- <- / -> (или N / P) - предыдущий / следующий трек; Пробел - пауза/продолжить; S - стоп; R - заново.'
-            '- M - без звука; E - повтор (весь список -> один текущий трек -> выкл); Z - перемешивание.'
-            '- Громкость: Вверх/Вниз, +/-, Alt+Up/Alt+Down - по 1%; Alt+колесо мыши - по 5%.'
-            '- Колесо мыши - прокрутка списка текущей вкладки и окна плейлистов по одному пункту за щелчок.'
-            '- C - стиль обложки (3D-обложка -> арт -> ASCII); L - текст песни (L или Esc - выход).'
-            '- F5 - обновить список/плейлист; T - свернуть в трей/показать окно; Q или Ctrl+C - выход;'
-            '  Esc - стоп (если играет) или выход (если остановлено); F1 или ? - полная справка.'
-            '- Окно входа K: Enter - открыть браузер, Tab - вставить токен, Esc - отмена.'
-            ''
-            'Меню значка в трее (правый клик; левый или двойной клик - показать окно):'
-            'Показать окно (Alt+T), Пауза/Продолжить (Alt+Space), Следующий трек (Alt+L),'
-            'Предыдущий трек (Alt+J), Стоп (Alt+S), Заново (Alt+G), Громче (+1%) (Alt+Up),'
-            'Тише (-1%) (Alt+Down), Без звука (Alt+M), Моя волна (Alt+W),'
-            'Сменить стиль обложки (Alt+C), Выход. Сочетания Alt+... работают всегда, даже из трея.'
-            ''
-            'Треки, которые VK отдаёт в формате HLS (ссылка ...m3u8), плеер сам скачивает,'
-            'расшифровывает и кэширует во временной папке PsRadioVkCache (кэш живёт 2 часа),'
-            'после чего играет их через Windows Media Player как обычный файл.'
-            ''
-            'Если VK отвечает ошибкой "токен недействителен или истёк" (код 5) - получите'
-            'новый токен по ссылке (например, в другом браузере или выйдя из VK перед'
-            'открытием ссылки).'
-        )
-        [IO.File]::WriteAllLines($script:VkReadmeFile, $lines, (New-Object System.Text.UTF8Encoding($true)))
-    } catch { }
-}
 
 function Get-VkErrorText {
     param($Err)
@@ -603,7 +539,7 @@ function Get-VkErrorText {
     try { $code = [int]$Err.error_code } catch { }
     try { $msg = [string]$Err.error_msg } catch { }
     switch ($code) {
-        3  { return 'токен не подходит для аудио - VK отключил аудио для этого приложения; получите новый токен (VK-README.txt)' }
+        3  { return 'токен не подходит для аудио - VK отключил аудио для этого приложения; получите новый токен (клавиша K)' }
         5  { return 'токен недействителен или истёк' }
         15 { return 'токену не разрешён доступ к аудио (нужно право audio)' }
         6  { return 'слишком много запросов к VK, повторите позже' }
@@ -1589,7 +1525,7 @@ function Show-VkStatus {
     if ($script:VkToken) {
         Write-Output 'VK Музыка: токен сохранён (vk-token.txt). Запустите .\Radio.ps1 -Tab VK, чтобы загрузить список аудио.'
     } else {
-        Write-Output 'VK Музыка: вход не выполнен. Как получить токен - см. VK-README.txt (вкладка VK Музыка, клавиша K).'
+        Write-Output 'VK Музыка: вход не выполнен. Как получить токен - нажмите K на вкладке VK Музыка.'
     }
 }
 
@@ -2222,20 +2158,20 @@ function Show-KeyHelp {
         '  Enter                    - играть выбранный трек',
         '  цифры + Enter            - играть трек по номеру (Backspace - стереть)',
         '  <- / ->  (N / P)         - предыдущий / следующий трек',
-        '  Esc                      - стоп (если играет) / выход (если остановлено); в тексте - назад',
+        '  Esc                      - стоп (если играет) / выход (если остановлено); в караоке - назад',
         '  Вверх / Вниз  (+ / -)    - громкость +/-1%',
         '  Alt + колесо мыши        - громкость +/-5% (колесо вверх - громче, вниз - тише)',
         '  Колесо мыши              - прокрутка списка (ровно один трек за щелчок)',
         '  Пробел                   - пауза / продолжить',
         '  S / R                    - стоп / заново (перезапуск текущего трека)',
-        '  M                        - без звука',
         '  E / Z                    - повтор (весь список -> один -> выкл) / перемешивание',
         '  W                        - «Моя волна» (VK или Яндекс Музыка)',
         '  F или /                  - поиск (VK - по своему списку, Яндекс - по каталогу)',
         '  B                        - окно ваших плейлистов (VK / Яндекс)',
         '  K                        - вход в аккаунт: Enter - браузер, Tab - токен, Esc - отмена',
         '  C                        - стиль обложки (3D-обложка -> арт -> ASCII)',
-        '  L                        - режим текста песни (L или Esc - выход)',
+        '                             в караоке: вид обложка сверху / обложка слева, текст справа',
+        '  L                        - режим караоке (L или Esc - выход; C - сменить вид)',
         '  O                        - открыть папку с музыкой',
         '  F5                       - обновить список / плейлист / поиск / "Мне нравится"',
         '  T                        - свернуть в трей / показать окно',
@@ -2250,7 +2186,8 @@ function Show-KeyHelp {
         '  Enter - открыть браузер со страницей входа / получения токена',
         '  Tab   - вставить токен вручную; Esc - отмена',
         '',
-        'ТЕКСТ ПЕСНИ (L)',
+        'КАРАОКЕ (L)',
+        '  C - вид: обложка сверху / слева обложка, справа текст (только для караоке)',
         '  Пробел - пауза; <- / -> - трек; +/- - громкость; T - трей; Q - выход; L/Esc - назад',
         '',
         'ГЛОБАЛЬНЫЕ ГОРЯЧИЕ КЛАВИШИ (работают всегда, в том числе из трея)',
@@ -2328,7 +2265,7 @@ function Invoke-VkTokenPrompt {
     $script:InputBuffer = ''
     $tok = $null
     if (-not $script:UseUi) {
-        $line = Read-ConsolePrompt 'Токен VK (Enter - отмена; инструкция - VK-README.txt):'
+        $line = Read-ConsolePrompt 'Токен VK (Enter - отмена; как получить - ссылка в окне K):'
         if ($null -eq $line) { return }
         $line = [string]$line
         if (-not $line.Trim()) { return }
@@ -3396,7 +3333,7 @@ function Invoke-Key {
                     elseif ($script:Tab -eq 'vk') { Invoke-VkFilterPrompt }
                 }
                 'wave' { if ($script:Tab -eq 'yandex') { Invoke-StartYandexWave } else { Invoke-StartWave } }
-                'coverstyle' { Invoke-CoverStyleToggle }
+                'coverstyle' { if ($script:LyricsMode) { Invoke-KaraokeLayoutToggle } else { Invoke-CoverStyleToggle } }
                 'traytoggle' { Invoke-TrayToggle }
                 'lyrics' { Invoke-LyricsToggle }
                 'repeat' { Invoke-RepeatCycle }
@@ -3801,6 +3738,13 @@ function Get-YandexOAuthClientId {
     return $v
 }
 
+function Get-YandexTokenAuthUrl {
+    # OAuth-ссылка для получения access_token в браузере (implicit flow) с рабочим client_id.
+    $u = 'https://oauth.yandex.ru/authorize?response_type=token&client_id=' + (Get-YandexOAuthClientId)
+    try { if ($script:YandexTokenAuthUrl) { $u = [string]$script:YandexTokenAuthUrl } } catch { }
+    return $u
+}
+
 function Get-YandexOAuthClientSecret {
     $v = '53bc75238f0c4d08a118e51fe9203300'
     try { if ($script:YandexOAuthClientSecret) { $v = [string]$script:YandexOAuthClientSecret } } catch { }
@@ -4124,76 +4068,6 @@ function Resume-YandexWaveAfterAuth {
     } catch { }
 }
 
-function Initialize-YandexReadme {
-    $f = [string]$script:YandexReadmeFile
-    if (-not $f) { return }
-    if (Test-Path -LiteralPath $f -PathType Leaf) { return }
-    $lines = @(
-        'Яндекс Музыка в Radio.ps1 — как войти и как это работает',
-        '',
-        'Способ 1 (рекомендуется) — окно входа по OAuth-ссылке (способ 2):',
-        '1. Запустите Radio.cmd, перейдите на вкладку "Яндекс Музыка" (Tab) и нажмите K.',
-        '2. Откроется окно входа: нажмите Enter — браузер откроет OAuth-ссылку из способа 2:',
-        '   https://oauth.yandex.ru/authorize?response_type=token&client_id=c0ebe342af7d48fbbbfd0e84532a2b50',
-        '   (если эта ссылка выдаёт ошибку приложения, попробуйте вторую:',
-        '   https://oauth.yandex.ru/authorize?response_type=token&client_id=23cabbbdc6cd418abb4b39c32c41195d).',
-        '3. Войдите в Яндекс-аккаунт и разрешите доступ приложению.',
-        '4. Скопируйте из адресной строки значение access_token=... (всё до знака &) или всю ссылку.',
-        '5. Нажмите в окне входа Tab и вставьте токен (Enter).',
-        '   В окне входа: Enter - открыть браузер, Tab - вставить токен вручную, Esc - отмена.',
-        '   Токен сохраняется в yandex-token.txt; срок действия OAuth-токена около года.',
-        '',
-        'Способ 2 — автоматический вход по коду (OAuth Device Flow, refresh-токен; консольный режим -NoUi):',
-        '1. Запустите Radio.ps1 -NoUi, перейдите на вкладку "Яндекс Музыка" (Tab) и нажмите K.',
-        '2. В строке ввода введите: код   (и нажмите Enter).',
-        '3. Внизу появится ссылка https://ya.ru/device и код (например, ab12cd34).',
-        '4. Откройте ссылку в браузере, войдите в свой Яндекс-аккаунт и введите этот код.',
-        '5. Плеер сам получит токен и сохранит его в yandex-token.txt вместе с refresh-токеном.',
-        '   Срок действия токена продлевается автоматически (перед истечением и при ответе 401),',
-        '   поэтому токен не "заканчивается" и "Моя волна" может работать постоянно.',
-        '   (Вход по коду работает, пока страница подтверждения открыта; код действует 5 минут.)',
-        '',
-        'Способ 3 — взять токен из сайта music.yandex.ru (F12 -> Сеть -> Заголовки запроса):',
-        '   найдите "Authorization: OAuth y0_..." и скопируйте значение после "OAuth ".',
-        '',
-        'Ввод токена вручную: Radio.cmd -> вкладка "Яндекс Музыка" (Tab) -> K -> Tab (вставить токен) -> Enter.',
-        'Можно вставить и JSON вида {"access_token":"...","refresh_token":"...","expires_at":...} — тогда',
-        'плеер тоже сможет продлевать токен сам. Токен хранится в yandex-token.txt рядом со скриптом.',
-        'Если заменить yandex-token.txt вручную, плеер подхватит новый токен без перезапуска.',
-        '',
-        'Что умеет вкладка:',
-        '- F (или /) — поиск треков (до 20); Enter — играть; номер + Enter — по номеру; F5 — повторить.',
-        '  Поиск работает и без токена, но без токена Яндекс отдаёт только 30-секундные превью.',
-        '- W — "Моя волна" (персональная волна Яндекс Музыки): бесконечная очередь треков,',
-        '  следующие порции подгружаются автоматически. Если связь пропала или токен истёк —',
-        '  волна не выключается, а повторяет попытку (3, 6, 12, 24, 48, 60 с) и продолжает играть.',
-        '  Волна каждый раз разная на одном токене: продолжение цепочки (queue + фидбек), смена',
-        '  настроек станции (настроение/разнообразие) и пропуск недавно игравших треков (до 100).',
-        '- B — ваши плейлисты Яндекс Музыки (отдельное окно: стрелки/PgUp/PgDn/колесо - выбор, Enter - загрузить, F5 - обновить, Esc или B - закрыть).',
-        '- K — окно входа в аккаунт: Enter открыть браузер (OAuth-ссылка), Tab вставить токен, Esc отмена.',
-        '- При входе на вкладку с токеном автоматически показываются лайкнутые треки ("Мне нравится");',
-        '  F5 на этом списке перезагружает его с сервера.',
-        '- E — повтор (весь список -> один текущий трек -> выкл), Z — перемешивание (вперемешку).',
-        '- Треки кэшируются в %TEMP%\PsRadioYandexCache (12 часов).',
-        '',
-        'Клавиши и действия (буквы работают и в русской раскладке):',
-        '- Tab — сменить вкладку (Плейлист / VK Музыка / Яндекс Музыка).',
-        '- Enter или цифры + Enter — играть выбранный трек или трек по номеру (Backspace — стереть номер).',
-        '- <- / -> (или N / P) — предыдущий / следующий трек; Пробел — пауза/продолжить; S — стоп; R — заново.',
-        '- M — без звука; E — повтор; Z — перемешивание; C — стиль обложки; L — текст песни (L или Esc — выход).',
-        '- Громкость: Вверх/Вниз, +/-, Alt+Up/Alt+Down — по 1%; Alt+колесо мыши — по 5%.',
-        '- Колесо мыши — прокрутка списка текущей вкладки и окна плейлистов по одному пункту за щелчок.',
-        '- O — открыть папку с музыкой; F5 — обновить; T — свернуть в трей/показать окно;',
-        '  Esc — стоп (если играет) или выход (если остановлено); Q или Ctrl+C — выход; F1 или ? — полная справка.',
-        '',
-        'Меню значка в трее (правый клик; левый или двойной клик — показать окно):',
-        'Показать окно (Alt+T), Пауза/Продолжить (Alt+Space), Следующий трек (Alt+L),',
-        'Предыдущий трек (Alt+J), Стоп (Alt+S), Заново (Alt+G), Громче (+1%) (Alt+Up),',
-        'Тише (-1%) (Alt+Down), Без звука (Alt+M), Моя волна (Alt+W),',
-        'Сменить стиль обложки (Alt+C), Выход. Сочетания Alt+... работают всегда, даже из трея.'
-    )
-    try { [IO.File]::WriteAllText($f, (($lines -join "`r`n") + "`r`n"), (New-Object System.Text.UTF8Encoding($false))) } catch { }
-}
 
 function Invoke-YandexApi {
     # GET к api.music.yandex.net; возвращает разобранный JSON, ошибки переводит в понятные сообщения.
@@ -4214,7 +4088,7 @@ function Invoke-YandexApi {
                 $refreshed = $true
                 if (Invoke-YandexTokenRefresh) { continue }
             }
-            if ($RequireAuth) { throw 'нужен токен Яндекс Музыки (нажмите K и вставьте токен, см. YANDEX-README.txt).' }
+            if ($RequireAuth) { throw 'нужен токен Яндекс Музыки (нажмите K и вставьте токен).' }
         } elseif (-not $preChecked -and (Test-YandexTokenExpiringSoon)) {
             $preChecked = $true
             if (-not $refreshed) {
@@ -4409,7 +4283,9 @@ function Invoke-YandexTracksByIds {
     try { $base = [string]$script:YandexApiBase } catch { }
     if (-not $base) { $base = 'https://api.music.yandex.net' }
     $url = $base.TrimEnd('/') + '/tracks'
-    $body = 'track-ids=' + [Uri]::EscapeDataString((ConvertTo-Json -InputObject @($ids) -Compress)) + '&with-positions=true'
+    # Яндекс принимает track-ids как повторяющиеся поля формы (track-ids=ID1&track-ids=ID2...);
+    # JSON-массив в одном поле теперь отклоняется с ошибкой validate/400.
+    $body = ((@($ids) | ForEach-Object { 'track-ids=' + [Uri]::EscapeDataString([string]$_) }) -join '&') + '&with-positions=true'
     try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch { }
     $text = ''
     $attempt = 0
@@ -5020,7 +4896,7 @@ function Get-YandexWaveBatch {
     # queue=<id последнего трека> продолжает цепочку, поэтому следующие порции отличаются от первых.
     param([switch]$NoQueue)
     $tok = Get-YandexToken
-    if (-not $tok) { throw 'нужен токен Яндекс Музыки (нажмите K и вставьте токен, см. YANDEX-README.txt).' }
+    if (-not $tok) { throw 'нужен токен Яндекс Музыки (нажмите K и вставьте токен).' }
     $path = '/rotor/station/user:onyourwave/tracks?settings2=true'
     $qid = ''
     if (-not $NoQueue) { try { $qid = ([string]$script:YandexWaveLastTrackId).Trim() } catch { $qid = '' } }
@@ -5221,7 +5097,7 @@ function Next-YandexWaveTrack {
 
 function Start-YandexWave {
     if (-not (Get-YandexToken)) {
-        Set-Message 'Для «Моей волны» нужен токен Яндекс Музыки. Нажмите K и вставьте токен (YANDEX-README.txt).' -DurationSeconds 5
+        Set-Message 'Для «Моей волны» нужен токен Яндекс Музыки. Нажмите K и вставьте токен.' -DurationSeconds 5
         return
     }
     Stop-YandexWaveState
@@ -5246,7 +5122,7 @@ function Start-YandexWave {
 function Invoke-StartYandexWave {
     if ($script:Tab -ne 'yandex') { Switch-Tab 'yandex' }
     if (-not (Get-YandexToken)) {
-        Set-Message 'Для «Моей волны» нужен токен Яндекс Музыки. Нажмите K и вставьте токен (YANDEX-README.txt).' -DurationSeconds 5
+        Set-Message 'Для «Моей волны» нужен токен Яндекс Музыки. Нажмите K и вставьте токен.' -DurationSeconds 5
         return
     }
     Start-YandexWave
@@ -5604,14 +5480,14 @@ function Invoke-YandexTokenPrompt {
     }
     # UI: окно входа по OAuth-ссылке (способ 2): Enter открывает браузер, Tab - вставить токен, Esc - отмена.
     $url = ''
-    try { $url = [string]$script:YandexTokenAuthUrl } catch { $url = '' }
-    if (-not $url) { $url = 'https://oauth.yandex.ru/authorize?response_type=token&client_id=c0ebe342af7d48fbbbfd0e84532a2b50' }
+    try { $url = [string](Get-YandexTokenAuthUrl) } catch { $url = '' }
+    if (-not $url) { $url = 'https://oauth.yandex.ru/authorize?response_type=token&client_id=23cabbbdc6cd418abb4b39c32c41195d' }
     $title = 'Яндекс Музыка - аккаунт'
     $hotkeys = 'Enter: открыть браузер . Tab: вставить токен . Esc: отмена'
     $status = 'Ожидаю токен: войди в браузере и нажми Tab, чтобы вставить токен.'
     $statusColor = 'Yellow'
     $lines = @(
-        '1. Нажми Enter или открой в браузере ссылку (способ 2):',
+        '1. Нажми Enter или открой в браузере ссылку для получения токена:',
         ('   ' + $url),
         '2. Войди в Яндекс-аккаунт и разреши доступ приложению.',
         '3. Скопируй из адресной строки значение access_token=... (или всю ссылку).',
@@ -5658,7 +5534,7 @@ function Show-YandexStatus {
         if (Get-YandexRefreshToken) { $extra = ' (вход по коду: токен продлевается автоматически)' }
         Write-Output ('Яндекс Музыка: токен сохранён (yandex-token.txt)' + $extra + '. Запустите .\Radio.ps1 -Tab Yandex, F - поиск, W - Моя волна.')
     } else {
-        Write-Output 'Яндекс Музыка: токен не задан. На вкладке Яндекс Музыка нажмите K: введите "код" для автоматического входа или вставьте токен (см. YANDEX-README.txt).'
+        Write-Output 'Яндекс Музыка: токен не задан. На вкладке Яндекс Музыка нажмите K: введите "код" для автоматического входа или вставьте токен.'
     }
 }
 
@@ -8794,17 +8670,23 @@ function Write-Cell {
         [int]$Row,
         [string]$Text,
         [string]$Fg = 'Gray',
-        [string]$Bg = ''
+        [string]$Bg = '',
+        [int]$AtX = -1,
+        [int]$AtW = 0
     )
     if ($Row -lt 0 -or $Row -ge $script:DrawH) { return }
     $w = $script:DrawW
+    $cx = $script:DrawX
+    if ($AtX -ge 0) { $cx = $AtX }
+    if ($AtW -gt 0) { $w = $AtW }
+    if ($w -lt 1) { return }
     if ($null -eq $Text) { $Text = '' }
     $Text = $Text -replace "[`r`n`t]", ' '
     if ($Text.Length -gt $w) { $Text = $Text.Substring(0, $w) } else { $Text = $Text.PadRight($w) }
     # Во время изменения размера окна консоль может быть меньше кэшированных размеров:
     # ошибка позиционирования/записи не должна ронять плеер, просто пропускаем кадр.
     try {
-        [Console]::SetCursorPosition($script:DrawX, $Row)
+        [Console]::SetCursorPosition($cx, $Row)
         [Console]::ForegroundColor = [ConsoleColor]$Fg
         if ($Bg) { [Console]::BackgroundColor = [ConsoleColor]$Bg }
         [Console]::Write($Text)
@@ -8977,24 +8859,24 @@ function Get-HelpLines {
     if ($IsYandex) {
         return @(
             ' F: поиск | W: волна | Enter: играть | <-/->: трек | B: плейлисты | E: повтор | Z: микс',
-            ' K: вход | Пробел-пауза | S-стоп | M-тихо | R-сначала | C-стиль | L-текст | F1: справка | T/Q'
+            ' K: вход | Пробел-пауза | S-стоп | R-сначала | C-стиль | L-караоке | F1: справка | T/Q'
         )
     }
     if ($IsMusic) {
         return @(
-            ' Enter: играть | <-/->: трек | +/-: громкость | E: повтор | Z: микс | C-стиль | L-текст',
-            ' O: папка | F5 | Tab: вкладка | Пробел-пауза | S-стоп | M-тихо | R-сначала | F1: справка | T/Q'
+            ' Enter: играть | <-/->: трек | +/-: громкость | E: повтор | Z: микс | C-стиль | L-караоке',
+            ' O: папка | F5 | Tab: вкладка | Пробел-пауза | S-стоп | R-сначала | F1: справка | T/Q'
         )
     }
     if ($IsVk) {
         return @(
             ' W: волна | Enter: играть | <-/->: трек | F: поиск | B: плейлисты | E: повтор | Z: микс',
-            ' K: вход | Пробел-пауза | S-стоп | M-тихо | F5 | Tab | C-стиль | L-текст | F1: справка | T/Q'
+            ' K: вход | Пробел-пауза | S-стоп | F5 | Tab | C-стиль | L-караоке | F1: справка | T/Q'
         )
     }
     return @(
-        ' Enter: играть | <-/->: трек | +/-: громкость | E: повтор | Z: микс | C-стиль | L-текст',
-        ' O: папка | F5 | Tab: вкладка | Пробел-пауза | S-стоп | M-тихо | R-сначала | F1: справка | T/Q'
+        ' Enter: играть | <-/->: трек | +/-: громкость | E: повтор | Z: микс | C-стиль | L-караоке',
+        ' O: папка | F5 | Tab: вкладка | Пробел-пауза | S-стоп | R-сначала | F1: справка | T/Q'
     )
 }
 # ============================== Окно плейлистов (VK / Яндекс Музыка) ==============================
@@ -9341,7 +9223,7 @@ function Draw-ListPanel {
             $info = [System.Collections.Generic.List[object]]::new()
             $info.Add(@(' VK Музыка: вход не выполнен.', 'Yellow'))
             $info.Add(@(' Нужен токен VK с правом audio (ваш API key).', 'White'))
-            $info.Add(@(' 1. Откройте в браузере ссылку (целиком она есть в файле VK-README.txt):', 'Gray'))
+            $info.Add(@(' 1. Откройте в браузере ссылку (она также показана в окне входа K):', 'Gray'))
             $chunk = [Math]::Max(24, $w - 5)
             $u = [string]$script:VkAuthUrl
             $up = 0
@@ -9353,7 +9235,7 @@ function Draw-ListPanel {
             $info.Add(@(' 2. Разрешите доступ и скопируйте из адресной строки значение', 'Gray'))
             $info.Add(@('    access_token=... (всё до знака &).', 'Gray'))
             $info.Add(@(' 3. Нажмите K и вставьте токен (он сохранится в vk-token.txt).', 'Gray'))
-            $info.Add(@(' Не подошёл токен? Вторая ссылка (клиент Маруся) - в VK-README.txt.', 'Gray'))
+            $info.Add(@(' Не подошёл токен? Вторая ссылка (клиент Маруся) - в окне входа K.', 'Gray'))
             for ($r = 0; $r -lt $listHeight; $r++) {
                 if ($r -lt $info.Count) { Write-Cell ($listTopRow + $r) $info[$r][0] $info[$r][1] }
                 else { Write-Cell ($listTopRow + $r) '' 'Gray' }
@@ -9467,14 +9349,14 @@ function Draw-ListPanel {
                     $info.Add(@(('  ' + $errText.Substring($ep, $elen)), 'Red'))
                     $ep += $elen
                 }
-                $info.Add(@(' K - токен Яндекс Музыки (YANDEX-README.txt), F5 - повторить.', 'White'))
+                $info.Add(@(' K - токен Яндекс Музыки, F5 - повторить.', 'White'))
                 $info.Add(@(' F - изменить запрос. Поиск без токена - только превью.', 'Gray'))
             } elseif ($script:YandexSearched -and $script:YandexQuery) {
                 $info.Add(@(" По запросу «$($script:YandexQuery)» в Яндекс Музыке ничего не найдено.", 'Yellow'))
                 $info.Add(@(' F - изменить запрос, F5 - повторить поиск.', 'Gray'))
             } elseif (-not (Get-YandexToken)) {
                 $info.Add(@(' Яндекс Музыка: поиск треков и "Моя волна".', 'Yellow'))
-                $info.Add(@(' Нажмите K и вставьте токен (как получить - YANDEX-README.txt).', 'White'))
+                $info.Add(@(' Нажмите K и вставьте токен (ссылка для получения - в окне входа).', 'White'))
                 $info.Add(@(' Без токена работает поиск с 30-секундными превью (F).', 'Gray'))
                 $info.Add(@(' С токеном доступны полные треки и "Моя волна" (W).', 'Gray'))
             } else {
@@ -9527,7 +9409,7 @@ function Draw-ListPanel {
     }
 }
 
-# ============================== Режим текста песни (L) ==============================
+# ============================== Режим караоке (L) ==============================
 
 # ============================== Повтор и перемешивание (E / Z) ==============================
 
@@ -9647,10 +9529,23 @@ function Invoke-LyricsToggle {
     if ($script:LyricsMode) {
         $script:LyricsNeedClear = $true
         $script:LyricsLastCoverTick = -1
-        Set-Message 'Режим текста: L или Esc - вернуться в плеер.' -DurationSeconds 3
+        Set-Message 'Караоке: L или Esc - вернуться в плеер, C - сменить вид.' -DurationSeconds 3
     } else {
         Set-Message 'Обычный режим.' -DurationSeconds 2
     }
+    $script:RedrawRequested = $true
+}
+
+function Invoke-KaraokeLayoutToggle {
+    # Вид караоке (только для караоке, по клавише C): обложка сверху / слева обложка, справа текст.
+    $script:KaraokeSplit = -not [bool]$script:KaraokeSplit
+    if ($script:KaraokeSplit) { Set-Message 'Караоке: обложка слева, текст справа.' -DurationSeconds 3 }
+    else { Set-Message 'Караоке: обложка сверху, текст снизу.' -DurationSeconds 3 }
+    $script:LyricsNeedClear = $true
+    $script:LyricsRowsDrawn = @{}
+    $script:CoverSixelRect = ''
+    $script:CoverSixelRectInfo = $null
+    $script:LyricsLastCoverTick = -1
     $script:RedrawRequested = $true
 }
 
@@ -10000,8 +9895,32 @@ function Get-CurrentLyricIndex {
 }
 
 function Get-LyricsLayout {
-    # Раскладка экрана текста: обложка сверху по центру (квадратный блок 2*ch на ch), текст под ней, волна внизу.
+    # Раскладка экрана караоке. Обычный вид: обложка сверху по центру (блок 2*ch на ch), текст под ней.
+    # Вид "слева обложка, справа текст" включается клавишей C только в караоке (KaraokeSplit).
     param([int]$W, [int]$H)
+    $split = [bool]$script:KaraokeSplit
+    if ($split -and ($W -lt 72 -or $H -lt 16)) { $split = $false }
+    if ($split) {
+        $leftW = [int][Math]::Floor($W * 0.44)
+        if ($leftW -lt 28) { $leftW = 28 }
+        if (($W - $leftW) -lt 30) { $leftW = $W - 30 }
+        if ($leftW -lt 16) { $leftW = [Math]::Max(8, [int][Math]::Floor($W / 2)) }
+        $availTop = 2
+        $availH = $H - 8
+        if ($availH -lt 6) { $availH = 6 }
+        $ch = [int][Math]::Floor(($leftW - 2) / 2)
+        if ($ch -gt $availH) { $ch = $availH }
+        if ($ch -lt 2) { $ch = 2 }
+        if ($ch -gt [int][Math]::Floor(($W - 2) / 2)) { $ch = [int][Math]::Floor(($W - 2) / 2) }
+        $cw = 2 * $ch
+        $coverLeft = [int][Math]::Floor(($leftW - $cw) / 2)
+        if ($coverLeft -lt 0) { $coverLeft = 0 }
+        $coverTop = $availTop + [Math]::Max(0, [int][Math]::Floor(($availH - $ch) / 2))
+        $lyrX = $leftW + 2
+        $lyrW = $W - $lyrX - 1
+        if ($lyrW -lt 10) { $lyrW = [Math]::Max(4, $W - $lyrX) }
+        return @{ Split = $true; Ch = $ch; Cw = $cw; CoverTop = $coverTop; CoverLeft = $coverLeft; LeftW = $leftW; LyrX = $lyrX; LyrW = $lyrW; LyrTop = $availTop; LyrBottom = ($H - 7); WaveTop = ($H - 5); WaveBottom = ($H - 3) }
+    }
     $ch = [int][Math]::Floor($W / 2)
     if ($ch -gt 34) { $ch = 34 }
     if ($ch -gt ($H - 16)) { $ch = $H - 16 }
@@ -10009,7 +9928,7 @@ function Get-LyricsLayout {
     if ($ch -gt [int][Math]::Floor($W / 2)) { $ch = [int][Math]::Floor($W / 2) }
     if ($ch -lt 2) { $ch = 2 }
     $cw = 2 * $ch
-    return @{ Ch = $ch; Cw = $cw; CoverTop = 2; LyrTop = (2 + $ch + 1); LyrBottom = ($H - 7); WaveTop = ($H - 5); WaveBottom = ($H - 3) }
+    return @{ Split = $false; Ch = $ch; Cw = $cw; CoverTop = 2; CoverLeft = ([int][Math]::Floor(($W - $cw) / 2)); LeftW = $W; LyrX = 0; LyrW = $W; LyrTop = (2 + $ch + 1); LyrBottom = ($H - 7); WaveTop = ($H - 5); WaveBottom = ($H - 3) }
 }
 
 function Get-LyricsTrackTitle {
@@ -10033,12 +9952,12 @@ function Get-LyricsTrackTitle {
 
 function Update-LyricsRows {
     # Обновляет только изменившиеся строки текста (без предварительной очистки - чтобы текст не моргал).
-    param([hashtable]$Desired)
+    param([hashtable]$Desired, [int]$X = 0, [int]$AreaW = 0)
     if (-not $script:LyricsRowsDrawn) { $script:LyricsRowsDrawn = @{} }
     $stale = @($script:LyricsRowsDrawn.Keys)
     foreach ($rk in $stale) {
         if (-not $Desired.ContainsKey($rk)) {
-            Write-Cell ([int]$rk) '' 'Gray'
+            Write-Cell ([int]$rk) '' 'Gray' -AtX $X -AtW $AreaW
             $script:LyricsRowsDrawn.Remove($rk)
         }
     }
@@ -10047,7 +9966,7 @@ function Update-LyricsRows {
         $have = ''
         if ($script:LyricsRowsDrawn.ContainsKey($rk)) { $have = [string]$script:LyricsRowsDrawn[$rk] }
         if ($have -ne $want) {
-            Write-Cell ([int]$rk) ([string]$Desired[$rk].Text) ([string]$Desired[$rk].Color)
+            Write-Cell ([int]$rk) ([string]$Desired[$rk].Text) ([string]$Desired[$rk].Color) -AtX $X -AtW $AreaW
             $script:LyricsRowsDrawn[$rk] = $want
         }
     }
@@ -10065,14 +9984,14 @@ function Draw-LyricsTitleRow {
 
 function Draw-LyricsTextBlock {
     # Рисует текст песни по центру области: текущая строка яркая, соседние приглушены.
-    param([int]$W, [int]$Top, [int]$Bottom, $Lyrics, [int]$CurIdx)
+    param([int]$W, [int]$Top, [int]$Bottom, $Lyrics, [int]$CurIdx, [int]$X = 0)
     $areaH = $Bottom - $Top + 1
     if ($areaH -lt 1) { return }
     $maxW = $W - 6
     if ($maxW -lt 10) { $maxW = [Math]::Max(4, $W - 2) }
     $entries = Get-LyricLinesCentered -Lyrics $Lyrics -MaxWidth $maxW
     $total = $entries.Count
-    if ($total -le 0) { Update-LyricsRows -Desired @{}; return }
+    if ($total -le 0) { Update-LyricsRows -Desired @{} -X $X -AreaW $W; return }
     $desired = @{}
     $topPad = 0
     if ($total -le $areaH) {
@@ -10106,7 +10025,7 @@ function Draw-LyricsTextBlock {
         $desired[[int]$row] = @{ Text = ((' ' * $pad) + $txt); Color = $color }
         $shown++
     }
-    Update-LyricsRows -Desired $desired
+    Update-LyricsRows -Desired $desired -X $X -AreaW $W
 }
 
 function Get-LyricsWaveRows {
@@ -10216,7 +10135,7 @@ function Draw-LyricsFooter {
         $col = 'Yellow'
         if ($script:MessageIsError) { $col = 'Red' }
     } else {
-        $txt = ' L: выйти | Пробел-пауза | <-/->: трек | +/-: громкость | T: в трей | Q-выход'
+        $txt = ' Караоке | L/Esc: выйти | C: вид | Пробел: пауза | <-/->: трек | +/-: громкость | T | Q'
         $col = 'DarkGray'
     }
     if ($txt.Length -gt $W) { $txt = $txt.Substring(0, $W) }
@@ -10224,7 +10143,8 @@ function Draw-LyricsFooter {
 }
 
 function Draw-LyricsScreen {
-    # Полный экран режима текста: 3D-обложка (если есть), текст песни, волна-эквалайзер.
+    # Полный экран караоке: 3D-обложка (если есть), текст песни, волна-эквалайзер.
+    # Вид по клавише C: обложка сверху / слева обложка, справа текст.
     $winW = 0; $winH = 0
     try { $winW = [Console]::WindowWidth; $winH = [Console]::WindowHeight } catch { return }
     if ($winW -lt 1 -or $winH -lt 1) { return }
@@ -10251,6 +10171,9 @@ function Draw-LyricsScreen {
     if ($active) { try { $pos = [double]$script:Wmp.controls.currentPosition } catch { $pos = 0.0 } }
     $curIdx = Get-CurrentLyricIndex -Lyrics $ly -Pos $pos
     $lay = Get-LyricsLayout -W $w -H $h
+    $coverAreaW = [int]$lay.LeftW
+    if ($coverAreaW -lt 1) { $coverAreaW = $w }
+    if ($coverAreaW -gt $w) { $coverAreaW = $w }
     $coverRows = $null
     $hdFrame = $null
     if ($script:VtImages) {
@@ -10264,14 +10187,16 @@ function Draw-LyricsScreen {
     Draw-LyricsTitleRow -W $w
     Write-Cell 1 '' 'Gray'
     if ($hasCover) {
-        $cxp = [int][Math]::Floor(($w - $lay.Cw) / 2)
+        $cxp = [int]$lay.CoverLeft
         if ($hdFrame) {
-            Show-CoverHdFrame -Top $lay.CoverTop -Col $cxp -ClearX 0 -ClearW $w -H $lay.Ch -Dcs $hdFrame
+            Show-CoverHdFrame -Top $lay.CoverTop -Col $cxp -ClearX 0 -ClearW $coverAreaW -H $lay.Ch -Dcs $hdFrame
         } else {
             $script:CoverSixelRect = ''
             $script:CoverSixelRectInfo = $null
             $padL = ' ' * $cxp
-            $padR = ' ' * ($w - $cxp - $lay.Cw)
+            $padRlen = $coverAreaW - $cxp - $lay.Cw
+            if ($padRlen -lt 0) { $padRlen = 0 }
+            $padR = ' ' * $padRlen
             for ($i = 0; $i -lt $lay.Ch; $i++) {
                 if ($i -ge $coverRows.Count) { break }
                 try {
@@ -10281,27 +10206,45 @@ function Draw-LyricsScreen {
             }
             try { [Console]::ResetColor() } catch { }
         }
-        Write-Cell ($lay.CoverTop + $lay.Ch) '' 'Gray'
-        $lyrTop = $lay.LyrTop
+        if (-not $lay.Split) { Write-Cell ($lay.CoverTop + $lay.Ch) '' 'Gray' }
     } else {
         $script:CoverSixelRect = ''
         $script:CoverSixelRectInfo = $null
-        # Нет обложки: очищаем область обложки и показываем только текст.
-        for ($r = 2; $r -lt $lay.LyrTop; $r++) { Write-Cell $r '' 'Gray' }
-        $lyrTop = 3
+        if ($lay.Split) {
+            $blank = ' ' * $coverAreaW
+            for ($r = 2; $r -le ($h - 7); $r++) {
+                try { [Console]::SetCursorPosition(0, $r); [Console]::Write($blank) } catch { }
+            }
+        } else {
+            # Нет обложки: очищаем область обложки и показываем только текст.
+            for ($r = 2; $r -lt $lay.LyrTop; $r++) { Write-Cell $r '' 'Gray' }
+        }
     }
-    $lyrBottom = $h - 7
+    if ($lay.Split) {
+        $lyrTop = $lay.LyrTop
+        $lyrBottom = $h - 7
+        $lyrX = [int]$lay.LyrX
+        $lyrW = [int]$lay.LyrW
+        for ($r = 2; $r -le ($h - 7); $r++) { Write-Cell $r '│' 'DarkGray' -AtX ([int]$lay.LeftW) -AtW 1 }
+    } else {
+        if ($hasCover) { $lyrTop = $lay.LyrTop } else { $lyrTop = 3 }
+        $lyrBottom = $h - 7
+        $lyrX = 0
+        $lyrW = $w
+    }
     if ($lyrBottom -lt $lyrTop) { $lyrBottom = $lyrTop }
+    if ($lyrW -lt 4) { $lyrW = 4 }
     $hasLyrics = ($ly.Lines -and $ly.Lines.Count -gt 0)
     if ($hasLyrics) {
-        Draw-LyricsTextBlock -W $w -Top $lyrTop -Bottom $lyrBottom -Lyrics $ly -CurIdx $curIdx
+        Draw-LyricsTextBlock -W $lyrW -X $lyrX -Top $lyrTop -Bottom $lyrBottom -Lyrics $ly -CurIdx $curIdx
     } else {
         $notice = 'Обложка и текст песни не найдены.'
         if ($hasCover) { $notice = 'Текст песни не найден.' }
+        if ($notice.Length -gt $lyrW) { $notice = $notice.Substring(0, [Math]::Max(0, $lyrW - 3)) + '...' }
         $nr = [int][Math]::Floor(($lyrTop + $lyrBottom) / 2)
-        $npad = [int][Math]::Floor(($w - $notice.Length) / 2)
+        $npad = [int][Math]::Floor(($lyrW - $notice.Length) / 2)
         if ($npad -lt 0) { $npad = 0 }
-        Update-LyricsRows -Desired @{ [int]$nr = @{ Text = ((' ' * $npad) + $notice); Color = 'DarkGray' } }
+        Update-LyricsRows -Desired @{ [int]$nr = @{ Text = ((' ' * $npad) + $notice); Color = 'DarkGray' } } -X $lyrX -AreaW $lyrW
     }
     Draw-LyricsWave -W $w -H $h -Pos $pos -Active $active
     Draw-LyricsFooter -W $w -H $h
@@ -10318,7 +10261,7 @@ function Get-LyricsAnimSignature {
         $coverTick = [int][Math]::Floor($pos * 6.0) % 48
         if ($coverTick -lt 0) { $coverTick = 0 }
         $waveTick = [int][Math]::Floor($pos * 10.0)
-        return ('lyr|' + $winW + 'x' + $winH + '|' + $waveTick + '|' + $coverTick + '|' + $script:State)
+        return ('lyr|' + $winW + 'x' + $winH + '|' + $waveTick + '|' + $coverTick + '|' + $script:State + '|' + [bool]$script:KaraokeSplit)
     } catch { return '' }
 }
 
@@ -10333,6 +10276,9 @@ function Draw-LyricsAnim {
         $pos = 0.0
         if ($active) { try { $pos = [double]$script:Wmp.controls.currentPosition } catch { $pos = 0.0 } }
         $lay = Get-LyricsLayout -W $w -H $h
+        $coverAreaW = [int]$lay.LeftW
+        if ($coverAreaW -lt 1) { $coverAreaW = $w }
+        if ($coverAreaW -gt $w) { $coverAreaW = $w }
         $tickC = [int][Math]::Floor($pos * 6.0) % 48
         if ($tickC -lt 0) { $tickC = 0 }
         if ($tickC -ne $script:LyricsLastCoverTick) {
@@ -10342,14 +10288,16 @@ function Draw-LyricsAnim {
             if (-not $hdFrame) {
                 try { $rows = Get-CoverDisplayRows -W $lay.Cw -H $lay.Ch -ForceStyle '3d' } catch { $rows = $null }
             }
-            $cxp = [int][Math]::Floor(($w - $lay.Cw) / 2)
+            $cxp = [int]$lay.CoverLeft
             if ($hdFrame) {
-                Show-CoverHdFrame -Top $lay.CoverTop -Col $cxp -ClearX 0 -ClearW $w -H $lay.Ch -Dcs $hdFrame
+                Show-CoverHdFrame -Top $lay.CoverTop -Col $cxp -ClearX 0 -ClearW $coverAreaW -H $lay.Ch -Dcs $hdFrame
             } elseif ($rows) {
                 $script:CoverSixelRect = ''
                 $script:CoverSixelRectInfo = $null
                 $padL = ' ' * $cxp
-                $padR = ' ' * ($w - $cxp - $lay.Cw)
+                $padRlen = $coverAreaW - $cxp - $lay.Cw
+                if ($padRlen -lt 0) { $padRlen = 0 }
+                $padR = ' ' * $padRlen
                 for ($i = 0; $i -lt $lay.Ch; $i++) {
                     if ($i -ge $rows.Count) { break }
                     try { [Console]::SetCursorPosition(0, $lay.CoverTop + $i); [Console]::Write($padL + $rows[$i] + $padR) } catch { }
@@ -10380,7 +10328,7 @@ function Get-LyricsViewSignature {
     if ($ly -and $ly.Lines) { $lyCount = $ly.Lines.Count }
     $msg = ''
     if ($script:Message -and $now -lt $script:MessageUntil) { $msg = [string]$script:Message + '|' + [string]$script:MessageIsError }
-    $parts = @($script:State, $script:CurrentSource, $script:CurrentIndex, $name, $lyCount, $cur, $msg, $ly.Source)
+    $parts = @($script:State, $script:CurrentSource, $script:CurrentIndex, $name, $lyCount, $cur, $msg, $ly.Source, [bool]$script:KaraokeSplit)
     try { $parts += [int]([Console]::WindowWidth - 1); $parts += [int][Console]::WindowHeight } catch { }
     return ($parts -join '|')
 }
@@ -10617,22 +10565,22 @@ function Draw-Dashboard {
         if ($isMusic) {
             $hintPair = @(
                 ' Enter: играть | <-/->: трек | E: повтор | Z: микс | Tab: вкладка',
-                ' Пробел: пауза | S: стоп | M: тихо | R: заново | C: стиль | L: текст | T | Q'
+                ' Пробел: пауза | S: стоп | R: заново | C: стиль | L: караоке | T | Q'
             )
         } elseif ($isVk) {
             $hintPair = @(
                 ' W: волна | Enter: играть | F: поиск | B: плейлисты | E: повтор | Z: микс',
-                ' K | Tab | Пробел: пауза | S: стоп | M: без звука | F5 | T | Q'
+                ' K | Tab | Пробел: пауза | S: стоп | F5 | T | Q'
             )
         } elseif ($isYandex) {
             $hintPair = @(
                 ' F: поиск | W: волна | B: плейлисты | Enter: играть | E: повтор | Z: микс',
-                ' K | Tab | Пробел: пауза | S: стоп | M: без звука | F5 | T | Q'
+                ' K | Tab | Пробел: пауза | S: стоп | F5 | T | Q'
             )
         } else {
             $hintPair = @(
                 ' Enter: играть | <-/->: трек | E: повтор | Z: микс | Tab: вкладка',
-                ' Пробел: пауза | S: стоп | M: тихо | R: заново | C: стиль | L: текст | T | Q'
+                ' Пробел: пауза | S: стоп | R: заново | C: стиль | L: караоке | T | Q'
             )
         }
         $script:DrawX = 0; $script:DrawW = $w
@@ -10748,6 +10696,7 @@ $script:CoverGlyphMode = 'half'
 $script:CoverFontRestore = $null
 $script:OrigOutputEncoding = $null
 $script:LyricsMode = $false
+$script:KaraokeSplit = $false
 $script:LyricsCache = @{}
 $script:LyricsNeedClear = $true
 $script:LyricsLastCoverTick = -1
@@ -10802,7 +10751,6 @@ $script:VkApiBase = 'https://api.vk.com/method/'
 if ($env:RADIO_VK_API_BASE) { $script:VkApiBase = [string]$env:RADIO_VK_API_BASE }
 $script:VkApiVersion = '5.131'
 $script:VkTokenFile = Join-Path $PSScriptRoot 'vk-token.txt'
-$script:VkReadmeFile = Join-Path $PSScriptRoot 'VK-README.txt'
 $script:VkAuthUrl = 'https://oauth.vk.com/authorize?client_id=6767438&scope=audio,offline&redirect_uri=https://oauth.vk.com/blank.html&display=page&response_type=token'
 $script:VkAuthUrlAlt = 'https://oauth.vk.com/authorize?client_id=6463690&scope=audio,offline&redirect_uri=https://oauth.vk.com/blank.html&display=page&response_type=token'
 $script:VkHlsCacheDir = Join-Path ([IO.Path]::GetTempPath()) 'PsRadioVkCache'
@@ -10850,11 +10798,10 @@ $script:YandexCacheDir = Join-Path ([IO.Path]::GetTempPath()) 'PsRadioYandexCach
 $script:YandexApiBase = 'https://api.music.yandex.net'
 if ($env:RADIO_YANDEX_API_BASE) { $script:YandexApiBase = [string]$env:RADIO_YANDEX_API_BASE }
 $script:YandexTokenFile = Join-Path $PSScriptRoot 'yandex-token.txt'
-$script:YandexReadmeFile = Join-Path $PSScriptRoot 'YANDEX-README.txt'
 $script:YandexOAuthBase = 'https://oauth.yandex.ru'
 if ($env:RADIO_YANDEX_OAUTH_BASE) { $script:YandexOAuthBase = [string]$env:RADIO_YANDEX_OAUTH_BASE }
 $script:YandexOAuthClientId = '23cabbbdc6cd418abb4b39c32c41195d'
-$script:YandexTokenAuthUrl = 'https://oauth.yandex.ru/authorize?response_type=token&client_id=c0ebe342af7d48fbbbfd0e84532a2b50'
+$script:YandexTokenAuthUrl = 'https://oauth.yandex.ru/authorize?response_type=token&client_id=23cabbbdc6cd418abb4b39c32c41195d'
 $script:YandexOAuthClientSecret = '53bc75238f0c4d08a118e51fe9203300'
 $script:YandexToken = ''
 $script:YandexRefreshToken = ''
@@ -10957,8 +10904,6 @@ if (-not $script:FolderWarning -and -not (Test-Path -LiteralPath $script:MusicFo
     }
 }
 
-Initialize-VkReadme
-Initialize-YandexReadme
 try { Clear-YandexCacheOld } catch { }
 
 $script:StartIndex = -1
