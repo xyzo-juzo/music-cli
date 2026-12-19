@@ -47,15 +47,17 @@
     умолчанию из папки Covers рядом со скриптом, стабильно выбранная по треку) и полоса
     времени с названием (заполненная часть полосы - случайного яркого цвета).
     Обложка рисуется крупно, больше половины ширины окна; клавиша C переключает три стиля:
-    "3D-обложка" (вращающаяся на полные 360° квадратная карточка 512x512 на прозрачном
-    фоне, без звёзд и кольца; спереди - обложка, сзади - та же обложка в тёмном
-    холодном тоне с рамкой и эмблемой-пластинкой, поэтому полный оборот 360° хорошо
-    заметен; видна толщина; рисуется полублоками ▀▄█, которые есть в любом консольном
-    шрифте; при переменной окружения RADIO_QUAD_BLOCKS=1 включается режим с квадрантами
-    2x2 и текстурой 1024x1024 - для шрифтов, где есть глифы квадрантов), "пиксель-арт" (квадратная обложка во весь блок, текстура
-    1024x1024, палитра 64 цвета, повышение резкости и лёгкий дизеринг) и "ASCII"
-    (обложка из цветных символов, текстура 160x160, расширенная шкала из 28 символов);
-    в узком окне - обычный текстовый вид. Активная вкладка выделяется белым текстом.
+    "3D-обложка" (вращающаяся на полные 360° квадратная карточка на прозрачном фоне,
+    без звёзд и кольца; спереди - обложка, сзади - та же обложка в тёмном холодном тоне
+    с рамкой и эмблемой-пластинкой, поэтому полный оборот 360° хорошо заметен; видна
+    толщина; рисуется полублоками ▀▄█, которые есть в любом консольном шрифте; при
+    переменной окружения RADIO_QUAD_BLOCKS=1 включается режим с квадрантами 2x2 - для
+    шрифтов, где есть глифы квадрантов), "пиксель-арт" (квадратная обложка во весь блок)
+    и "ASCII" (обложка из цветных символов, текстура 160x160, расширенная шкала из 28
+    символов). Для "3D-обложка" и "пиксель-арт" текстура полноцветная 1024x1024 (24 бита
+    на пиксель, без палитры и дизеринга): высококачественное уменьшение/бикубика и
+    повышение резкости текстуры и готового кадра - картинки максимально чёткие.
+    В узком окне - обычный текстовый вид. Активная вкладка выделяется белым текстом.
 
     Клавиша L (или Д) включает режим текста песни: по центру сверху - большая чёткая
     3D-обложка без фона, под ней - текст песни (текущая строка яркая, соседние
@@ -5580,6 +5582,110 @@ namespace PsRadio {
             if (b < 0) b = 0; if (b > 255) b = 255;
         }
 
+        // ---------- максимальное качество: полноцветная текстура обложки (24 бита, без палитры и дизеринга) ----------
+        private static void UnsharpMask(double[] sr, double[] sg, double[] sb, double[] dr, double[] dg, double[] db, int W, int H, double amount) {
+            // 3x3 гауссово размытие (1-2-1) и подчёркивание разницы: возвращает края чёткими.
+            for (int y = 0; y < H; y++) {
+                for (int x = 0; x < W; x++) {
+                    int i = y * W + x;
+                    double ar = 0, ag = 0, ab = 0, wsum = 0;
+                    for (int dy = -1; dy <= 1; dy++) {
+                        int yy = y + dy; if (yy < 0) yy = 0; if (yy >= H) yy = H - 1;
+                        int wy = (dy == 0) ? 2 : 1;
+                        for (int dx = -1; dx <= 1; dx++) {
+                            int xx = x + dx; if (xx < 0) xx = 0; if (xx >= W) xx = W - 1;
+                            double w = wy * ((dx == 0) ? 2 : 1);
+                            int j = yy * W + xx;
+                            ar += sr[j] * w; ag += sg[j] * w; ab += sb[j] * w; wsum += w;
+                        }
+                    }
+                    ar /= wsum; ag /= wsum; ab /= wsum;
+                    double vr = sr[i] + amount * (sr[i] - ar);
+                    double vg = sg[i] + amount * (sg[i] - ag);
+                    double vb = sb[i] + amount * (sb[i] - ab);
+                    if (vr < 0) vr = 0; if (vr > 255) vr = 255;
+                    if (vg < 0) vg = 0; if (vg > 255) vg = 255;
+                    if (vb < 0) vb = 0; if (vb > 255) vb = 255;
+                    dr[i] = vr; dg[i] = vg; db[i] = vb;
+                }
+            }
+        }
+
+        private static void UnsharpTexture(double[] r, double[] g, double[] b, int W, int H, double amount) {
+            double[] tr = new double[W * H], tg = new double[W * H], tb = new double[W * H];
+            UnsharpMask(r, g, b, tr, tg, tb, W, H, amount);
+            Array.Copy(tr, r, W * H); Array.Copy(tg, g, W * H); Array.Copy(tb, b, W * H);
+        }
+
+        // Высококачественная полноцветная текстура: центр-кроп по пропорциям, усреднение по площади (при уменьшении)
+        // или бикубика HighQualityBicubic (при увеличении), лёгкое повышение резкости и насыщенности.
+        // Без палитры (64 цвета) и без дизеринга - в терминал выводится настоящий 24-битный цвет каждого пикселя.
+        public static PixelArt MakeCoverArt(Bitmap bmp, int width, int height) {
+            if (width < 4) width = 4;
+            if (height < 4) height = 4;
+            int sw = bmp.Width, sh = bmp.Height;
+            double targetAspect = (double)width / height;
+            double srcAspect = (double)sw / sh;
+            int rx = 0, ry = 0, rw = sw, rh = sh;
+            if (srcAspect > targetAspect + 1e-6) {
+                rw = (int)Math.Round(sh * targetAspect); if (rw < 1) rw = 1; if (rw > sw) rw = sw;
+                rx = (sw - rw) / 2;
+            } else if (srcAspect < targetAspect - 1e-6) {
+                rh = (int)Math.Round(sw / targetAspect); if (rh < 1) rh = 1; if (rh > sh) rh = sh;
+                ry = (sh - rh) / 2;
+            }
+            int n = width * height;
+            double[] fr = new double[n], fg = new double[n], fb = new double[n];
+            if (rw >= width && rh >= height) {
+                // уменьшение: усреднение по площади (бокс-фильтр) - без алиасинга и без потери мелких деталей
+                int[] srcPx = LoadPixels(bmp, out sw, out sh);
+                double[] small = DownsampleRegion(srcPx, sw, sh, rx, ry, rw, rh, width, height);
+                for (int i = 0; i < n; i++) { fr[i] = small[i * 3]; fg[i] = small[i * 3 + 1]; fb[i] = small[i * 3 + 2]; }
+                UnsharpTexture(fr, fg, fb, width, height, 0.70);
+            } else {
+                // увеличение/почти 1:1: бикубическая интерполяция высокого качества
+                using (Bitmap dst = new Bitmap(width, height, PixelFormat.Format32bppArgb)) {
+                    using (Graphics g = Graphics.FromImage(dst)) {
+                        g.Clear(Color.Black);
+                        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                        g.CompositingQuality = CompositingQuality.HighQuality;
+                        g.SmoothingMode = SmoothingMode.None;
+                        using (ImageAttributes ia = new ImageAttributes()) {
+                            ia.SetWrapMode(WrapMode.TileFlipXY);
+                            Rectangle dest = new Rectangle(0, 0, width, height);
+                            g.DrawImage(bmp, dest, rx, ry, rw, rh, GraphicsUnit.Pixel, ia);
+                        }
+                    }
+                    BitmapData d = dst.LockBits(new Rectangle(0, 0, width, height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+                    try {
+                        int[] row = new int[width];
+                        for (int y = 0; y < height; y++) {
+                            Marshal.Copy(IntPtr.Add(d.Scan0, y * d.Stride), row, 0, width);
+                            for (int x = 0; x < width; x++) {
+                                int c = row[x]; int i = y * width + x;
+                                fr[i] = (c >> 16) & 255; fg[i] = (c >> 8) & 255; fb[i] = c & 255;
+                            }
+                        }
+                    } finally { dst.UnlockBits(d); }
+                }
+                UnsharpTexture(fr, fg, fb, width, height, 0.55);
+            }
+            PixelArt art = new PixelArt();
+            art.Size = width; art.Width = width; art.Height = height;
+            art.R = new byte[n]; art.G = new byte[n]; art.B = new byte[n];
+            for (int i = 0; i < n; i++) {
+                double r = fr[i], g = fg[i], b = fb[i];
+                // лёгкая насыщенность/контраст (как у настоящих обложек), без сдвига яркости
+                double l = 0.299 * r + 0.587 * g + 0.114 * b;
+                r = l + (r - l) * 1.06; g = l + (g - l) * 1.06; b = l + (b - l) * 1.06;
+                r = (r - 128.0) * 1.02 + 128.0; g = (g - 128.0) * 1.02 + 128.0; b = (b - 128.0) * 1.02 + 128.0;
+                art.R[i] = ToByte(r); art.G[i] = ToByte(g); art.B[i] = ToByte(b);
+            }
+            return art;
+        }
+
+        public static PixelArt MakeCoverArt(Bitmap bmp, int size) { return MakeCoverArt(bmp, size, size); }
         // ---------- квадратная текстура (например, 256x256 для стиля "пиксель-арт") ----------
         public static PixelArt MakePixelArt(Bitmap bmp, int size, int paletteCount) {
             return MakePixelArtCore(bmp, size, size, paletteCount);
@@ -5707,6 +5813,62 @@ namespace PsRadio {
             return art;
         }
 
+        private static void UnsharpOutputBytes(byte[] r, byte[] g, byte[] b, int W, int H, int rx, int ry, int rw, int rh, double amount) {
+            // Повышение резкости готовой картинки на экране (в пределах области rw x rh), чтобы края были чёткими.
+            if (rw < 2 || rh < 2) return;
+            byte[] sr = (byte[])r.Clone(), sg = (byte[])g.Clone(), sb = (byte[])b.Clone();
+            for (int y = ry; y < ry + rh; y++) {
+                for (int x = rx; x < rx + rw; x++) {
+                    int i = y * W + x;
+                    double ar = 0, ag = 0, ab = 0, wsum = 0;
+                    for (int dy = -1; dy <= 1; dy++) {
+                        int yy = y + dy; if (yy < ry) yy = ry; if (yy >= ry + rh) yy = ry + rh - 1;
+                        int wy = (dy == 0) ? 2 : 1;
+                        for (int dx = -1; dx <= 1; dx++) {
+                            int xx = x + dx; if (xx < rx) xx = rx; if (xx >= rx + rw) xx = rx + rw - 1;
+                            double w = wy * ((dx == 0) ? 2 : 1);
+                            int j = yy * W + xx;
+                            ar += sr[j] * w; ag += sg[j] * w; ab += sb[j] * w; wsum += w;
+                        }
+                    }
+                    double vr = sr[i] + amount * (sr[i] - ar / wsum);
+                    double vg = sg[i] + amount * (sg[i] - ag / wsum);
+                    double vb = sb[i] + amount * (sb[i] - ab / wsum);
+                    r[i] = ToByte(vr); g[i] = ToByte(vg); b[i] = ToByte(vb);
+                }
+            }
+        }
+
+        private static void UnsharpOutputDouble(double[] r, double[] g, double[] b, bool[] op, int W, int H, double amount) {
+            // Повышение резкости готового кадра 3D-обложки (только по непрозрачным пикселям).
+            double[] sr = (double[])r.Clone(), sg = (double[])g.Clone(), sb = (double[])b.Clone();
+            for (int y = 0; y < H; y++) {
+                for (int x = 0; x < W; x++) {
+                    int i = y * W + x;
+                    if (!op[i]) continue;
+                    double ar = 0, ag = 0, ab = 0, wsum = 0;
+                    for (int dy = -1; dy <= 1; dy++) {
+                        int yy = y + dy; if (yy < 0) yy = 0; if (yy >= H) yy = H - 1;
+                        int wy = (dy == 0) ? 2 : 1;
+                        for (int dx = -1; dx <= 1; dx++) {
+                            int xx = x + dx; if (xx < 0) xx = 0; if (xx >= W) xx = W - 1;
+                            int j = yy * W + xx;
+                            if (!op[j]) continue;
+                            double w = wy * ((dx == 0) ? 2 : 1);
+                            ar += sr[j] * w; ag += sg[j] * w; ab += sb[j] * w; wsum += w;
+                        }
+                    }
+                    if (wsum <= 0) continue;
+                    double vr = sr[i] + amount * (sr[i] - ar / wsum);
+                    double vg = sg[i] + amount * (sg[i] - ag / wsum);
+                    double vb = sb[i] + amount * (sb[i] - ab / wsum);
+                    if (vr < 0) vr = 0; if (vr > 255) vr = 255;
+                    if (vg < 0) vg = 0; if (vg > 255) vg = 255;
+                    if (vb < 0) vb = 0; if (vb > 255) vb = 255;
+                    r[i] = vr; g[i] = vg; b[i] = vb;
+                }
+            }
+        }
         private static string[] RowsFromRgb(byte[] rr, byte[] gg, byte[] bb, int W, int H) {
             int PH = H * 2;
             string[] rows = new string[H];
@@ -5760,6 +5922,7 @@ namespace PsRadio {
                     rr[o] = ToByte(r); gg[o] = ToByte(g); bb[o] = ToByte(b);
                 }
             }
+            UnsharpOutputBytes(rr, gg, bb, W, PH, x0, y0, S, S, 0.60);
             return RowsFromRgb(rr, gg, bb, W, H);
         }
 
@@ -6025,6 +6188,7 @@ namespace PsRadio {
                     }
                 }
             }
+            UnsharpOutputDouble(cr, cg, cb, op, W, PH, 0.60);
             return RowsFromSlab(cr, cg, cb, op, W, H);
         }
 
@@ -6112,6 +6276,7 @@ namespace PsRadio {
                     }
                 }
             }
+            UnsharpOutputDouble(cr, cg, cb, op, IW, PH, 0.60);
             return RowsFromQuadrants(cr, cg, cb, op, W, H);
         }    }
 }
@@ -6517,19 +6682,17 @@ function Test-CoverQuadBlocks {
     try { return ([string]$env:RADIO_QUAD_BLOCKS -eq '1') } catch { return $false }
 }
 function Get-CoverTexture {
-    # Текстура обложки: "pixel" - 1024x1024, "3d" - 512x512 (или 1024x1024 в режиме квадрантов RADIO_QUAD_BLOCKS=1), "ascii" - 160x160.
+    # Текстура обложки: "pixel" и "3d" - полноцветная 1024x1024 максимального качества (24 бита, без палитры и дизеринга);
+    # "ascii" - 160x160 с палитрой 64 цвета и дизерингом (так задумано для символьного стиля).
     param([string]$KeyBase, $Bmp, [string]$Kind)
     if (-not $script:CoverPixelCache) { $script:CoverPixelCache = @{} }
     $quadMode = $false
     if ($Kind -eq '3d') { $quadMode = Test-CoverQuadBlocks }
-    $pk = "$KeyBase|$Kind|q=$quadMode"
+    $pk = "$KeyBase|$Kind|q=$quadMode|hq2"
     if ($script:CoverPixelCache.ContainsKey($pk)) { return $script:CoverPixelCache[$pk] }
-    if ($Kind -eq '3d') {
-        if ($quadMode) { $art = [PsRadio.CoverRenderer]::MakePixelArt($Bmp, 1024, 64) }
-        else { $art = [PsRadio.CoverRenderer]::MakePixelArt($Bmp, 512, 64) }
-    }
+    if ($Kind -eq '3d' -or $Kind -eq 'pixel') { $art = [PsRadio.CoverRenderer]::MakeCoverArt($Bmp, 1024, 1024) }
     elseif ($Kind -eq 'ascii') { $art = [PsRadio.CoverRenderer]::MakePixelArt($Bmp, 160, 64) }
-    else { $art = [PsRadio.CoverRenderer]::MakePixelArt($Bmp, 1024, 64) }
+    else { $art = [PsRadio.CoverRenderer]::MakeCoverArt($Bmp, 1024, 1024) }
     if ($script:CoverPixelCache.Count -gt 8) { $script:CoverPixelCache = @{} }
     $script:CoverPixelCache[$pk] = $art
     return $art
