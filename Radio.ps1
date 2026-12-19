@@ -46,28 +46,25 @@
     для VK - из альбома, для Яндекс Музыки - из альбома; если обложки нет нигде - одна из обложек по
     умолчанию из папки Covers рядом со скриптом, стабильно выбранная по треку) и полоса
     времени с названием (заполненная часть полосы - случайного яркого цвета).
-    Обложка рисуется крупно, больше половины ширины окна; клавиша C переключает четыре стиля:
+    Обложка рисуется крупно, больше половины ширины окна; клавиша C переключает три стиля:
     "3D-обложка" (вращающаяся на полные 360° портретная карточка на прозрачном фоне -
     чуть уже квадрата, 0.88 ширины от высоты, обложка вписана по высоте с центральным
     кадрированием; без звёзд, кольца и диска; спереди - обложка, сзади - та же обложка
     в тёмном холодном тоне с рамкой, поэтому полный оборот 360° хорошо заметен; видна
-    толщина),
-    "арт" (квадратная обложка крупно, как настоящая картинка), "кассета" (ретро-кассета:
-    корпус с винтами, бумажная этикетка с обложкой на месте картинки и окно с лентой и
-    вращающимися бобинами) и "ASCII" (обложка из цветных символов, текстура 160x160,
-    расширенная шкала из 28 символов).
-    В Windows Terminal 1.22+ стили "3D-обложка", "арт" и "кассета" рисуются как настоящие
+    толщина), "арт" (квадратная обложка крупно, как настоящая картинка) и "ASCII"
+    (обложка из цветных символов, текстура 160x160, расширенная шкала из 28 символов).
+    В Windows Terminal 1.22+ стили "3D-обложка" и "арт" рисуются как настоящие
     пиксельные картинки через Sixel: полноцветная текстура 1024x1024 (24 бита на пиксель,
     без палитры и дизеринга, высококачественное уменьшение/бикубика и повышение резкости),
     адаптивная палитра до 255 цветов, HD-качество без символьной сетки; размер картинки
     подстраивается под знакоместа терминала (RADIO_HD_ART=0 отключает HD-арт). Кадры HD-арта
     непрозрачные (фон = цвет терминала), поэтому при вращении и анимации новый кадр заменяет
     старый без очистки и мерцания. Radio.cmd сам открывает Windows Terminal, если он
-    установлен (RADIO_NO_WT=1 - запуск в текущей консоли). Кнопка Radio (Radio.exe или
+    установлен (RADIO_NO_WT=1 - запуск в текущей консоли). Кнопка Radio (Radio-Setup.exe или
     Radio.vbs рядом со скриптом, либо ярлык Radio.lnk) запускает Radio.ps1 -Launch: скрытый
     PowerShell сам находит Windows Terminal (wt.exe в PATH или в %LOCALAPPDATA%\Microsoft\WindowsApps)
     и открывает плеер в нём, а если wt.exe недоступен - открывает обычное окно PowerShell
-    с плеером (без cmd и без ошибок с путём wt.exe). Radio.exe при отсутствии Windows
+    с плеером (без cmd и без ошибок с путём wt.exe). Radio-Setup.exe при отсутствии Windows
     Terminal предлагает автоматически скачать и установить официальный пакет Microsoft
     (Windows 10 сборки 19041+ / Windows 11), чтобы HD-обложки работали у всех.
     Если Sixel недоступен (классическая консоль, старый терминал), включается запасной
@@ -99,6 +96,12 @@
     или не в фокусе): Alt+Space - пауза/продолжить, Alt+L - следующий трек, Alt+J - предыдущий,
     Alt+Up / Alt+Down - громкость, Alt+M - без звука, Alt+S - стоп, Alt+G - заново,
     Alt+T - показать окно, Alt+C - стиль обложки, Alt+W - волна.
+    Колесо мыши прокручивает список текущей вкладки (и окно плейлистов); с зажатым Alt колесо
+    меняет громкость (+/-5% за щелчок). Стрелки вверх/вниз по-прежнему меняют громкость,
+    стрелки влево/вправо - переключение треков.
+    Клавиша K открывает окно входа в аккаунт: Enter открывает браузер (Яндекс - ya.ru/device
+    с кодом, VK - страницу авторизации), Tab позволяет вставить токен вручную, Esc - отмена;
+    вход по коду Яндекса подтверждается автоматически.
 
     Клавиша E переключает режим повтора: весь список -> один текущий трек -> повтор выключен.
     Клавиша Z включает/выключает перемешивание: следующие треки выбираются случайно, без
@@ -119,7 +122,7 @@
     или ссылку, в которой есть access_token=...; токен сохраняется в vk-token.txt рядом со скриптом.
 
 .PARAMETER Volume
-    Начальная громкость 0..100 (по умолчанию 70).
+    Начальная громкость 0..100 (по умолчанию 30).
 
 .PARAMETER Seconds
     Автоматически завершить работу через N секунд (0 - без ограничения).
@@ -162,7 +165,7 @@ param(
     [string]$VkToken,
 
     [ValidateRange(0, 100)]
-    [int]$Volume = 70,
+    [int]$Volume = 30,
 
     [ValidateRange(0, 86400)]
     [int]$Seconds = 0,
@@ -542,7 +545,7 @@ function Initialize-VkReadme {
             '3. Скопируйте из адресной строки значение параметра access_token=...'
             '   (всё, что идёт после access_token= и до знака &).'
             '4. Запустите Radio.ps1, перейдите на вкладку "VK Музыка" (клавиша Tab)'
-            '   и нажмите K - вставьте токен в строку ввода и нажмите Enter.'
+            '   и нажмите K - откроется окно входа: Enter откроет браузер, Tab позволит вставить токен.'
             '   Либо запустите: .\Radio.ps1 -VkToken "ВАШ_ТОКЕН"'
             ''
             'Если ссылка N1 не подошла (ошибка "токен не подходит для аудио" или'
@@ -1117,10 +1120,7 @@ function Invoke-CoverStyleToggle {
     if ($cur -eq '3d') {
         $script:CoverStyle = 'art'
         Set-Message 'Стиль обложки: арт.' -DurationSeconds 2
-    } elseif ($cur -eq 'art' -or $cur -eq 'pixel') {
-        $script:CoverStyle = 'cassette'
-        Set-Message 'Стиль обложки: кассета.' -DurationSeconds 2
-    } elseif ($cur -eq 'cassette') {
+    } elseif ($cur -eq 'art' -or $cur -eq 'pixel' -or $cur -eq 'cassette') {
         $script:CoverStyle = 'ascii'
         Set-Message 'Стиль обложки: ASCII.' -DurationSeconds 2
     } else {
@@ -2064,7 +2064,11 @@ function Read-ConsolePrompt {
         try { [Console]::CursorVisible = $true } catch { }
         & $redrawPrompt
         while ($true) {
-            $ki = [Console]::ReadKey($true)
+            $ev = $null
+            try { $ev = Get-ConsoleInputEvent } catch { $ev = $null }
+            if ($null -eq $ev) { Start-Sleep -Milliseconds 15; continue }
+            if ($ev.Kind -ne 'key') { continue }
+            $ki = $ev.Key
             if ($ki.Key -eq [ConsoleKey]::Enter) { $line = -join $chars.ToArray(); break }
             if ($ki.Key -eq [ConsoleKey]::Escape) { $line = $null; break }
             if ($ki.Key -eq [ConsoleKey]::Backspace) {
@@ -2087,17 +2091,154 @@ function Read-ConsolePrompt {
     return $line
 }
 
+function Open-UrlInBrowser {
+    param([string]$Url)
+    if (-not $Url) { return $false }
+    try {
+        $logPath = [string]$env:RADIO_OPEN_URL_LOG
+        if ($logPath) { Add-Content -LiteralPath $logPath -Value $Url -Encoding UTF8; return $true }
+        Start-Process -FilePath $Url | Out-Null
+        return $true
+    } catch { return $false }
+}
+
+function Split-AuthText {
+    param([string]$Text, [int]$Width)
+    $res = New-Object System.Collections.Generic.List[string]
+    if ($Width -lt 4) { $Width = 4 }
+    if ($null -eq $Text) { $Text = '' }
+    foreach ($rawLine in ([string]$Text -split "`r?`n")) {
+        $s = [string]$rawLine
+        if ($s.Length -le $Width) { $res.Add($s); continue }
+        $pos = 0
+        while ($pos -lt $s.Length) {
+            $len = [Math]::Min($Width, $s.Length - $pos)
+            if (($pos + $len) -lt $s.Length) {
+                $sp = $s.LastIndexOf(' ', $pos + $len - 1)
+                if ($sp -gt $pos) { $len = $sp - $pos + 1 }
+            }
+            $piece = $s.Substring($pos, $len).TrimEnd()
+            $res.Add($piece)
+            $pos += $len
+        }
+    }
+    return ,$res
+}
+
+function Show-AuthPanel {
+    # Рамка-инструкция по центру экрана (как в примере): шаги входа, статус ожидания и подсказка клавиш.
+    param([string]$Title, [string[]]$Lines, [string]$Status = '', [string]$StatusColor = 'Yellow', [string]$Hotkeys = '')
+    try { $ww = [Console]::WindowWidth; $wh = [Console]::WindowHeight } catch { return }
+    if ($ww -lt 24 -or $wh -lt 8) { return }
+    $boxW = [Math]::Min(84, $ww - 2)
+    if ($boxW -lt 20) { $boxW = [Math]::Max(12, $ww - 2) }
+    $innerW = $boxW - 4
+    $body = New-Object System.Collections.Generic.List[string]
+    if ($Lines) {
+        foreach ($ln in $Lines) {
+            $parts = Split-AuthText -Text ([string]$ln) -Width $innerW
+            foreach ($p in $parts) { $body.Add([string]$p) }
+        }
+    }
+    $rowsCount = 1 + $body.Count + 1 + 1 + 1 + 1 + 1 + 1
+    $top = [int][Math]::Floor(($wh - $rowsCount) / 2)
+    if ($top -lt 0) { $top = 0 }
+    $left = [int][Math]::Floor(($ww - $boxW) / 2)
+    if ($left -lt 0) { $left = 0 }
+    $t = ' ' + $Title + ' '
+    if ($t.Length -gt ($boxW - 2)) { $t = $t.Substring(0, [Math]::Max(0, $boxW - 2)) }
+    $topLine = '+' + $t + ('-' * [Math]::Max(0, $boxW - 2 - $t.Length)) + '+'
+    $bottomLine = '+' + ('-' * ($boxW - 2)) + '+'
+    $writeRow = {
+        param([int]$r, [string]$txt, [string]$color)
+        if ($txt.Length -lt $boxW) { $txt = $txt.PadRight($boxW) }
+        if ($txt.Length -gt $boxW) { $txt = $txt.Substring(0, $boxW) }
+        try {
+            [Console]::SetCursorPosition($left, $r)
+            [Console]::ResetColor()
+            [Console]::ForegroundColor = [ConsoleColor]$color
+            [Console]::Write($txt)
+            [Console]::ResetColor()
+        } catch { }
+    }
+    $row = $top
+    & $writeRow $row $topLine 'Cyan'; $row++
+    foreach ($b in $body) { & $writeRow $row ('| ' + ([string]$b).PadRight($innerW) + ' |') 'Gray'; $row++ }
+    & $writeRow $row ('| ' + (' ' * $innerW) + ' |') 'Gray'; $row++
+    $st = [string]$Status
+    if ($st.Length -gt $innerW) { $st = $st.Substring(0, [Math]::Max(0, $innerW - 3)) + '...' }
+    & $writeRow $row ('| ' + $st.PadRight($innerW) + ' |') $StatusColor; $row++
+    & $writeRow $row ('| ' + (' ' * $innerW) + ' |') 'Gray'; $row++
+    $hk = [string]$Hotkeys
+    if ($hk.Length -gt $innerW) { $hk = $hk.Substring(0, $innerW) }
+    & $writeRow $row ('| ' + $hk.PadRight($innerW) + ' |') 'DarkGray'; $row++
+    & $writeRow $row ('| ' + (' ' * $innerW) + ' |') 'Gray'; $row++
+    & $writeRow $row $bottomLine 'Cyan'
+    $script:AuthPanelRect = @{ Left = $left; Top = $top; Width = $boxW; Height = $rowsCount }
+}
+
 function Invoke-VkTokenPrompt {
     if (-not $script:Interactive) { return }
     $script:InputBuffer = ''
-    $line = Read-ConsolePrompt 'Токен VK (Enter - отмена; инструкция - VK-README.txt):'
-    if ($null -eq $line) { return }
-    $line = [string]$line
-    if (-not $line.Trim()) { return }
-    $tok = Set-VkToken $line
-    if (-not $tok) {
-        Set-Message 'Токен не распознан. Вставьте значение access_token или ссылку, где оно есть.' -IsError
-        return
+    $tok = $null
+    if (-not $script:UseUi) {
+        $line = Read-ConsolePrompt 'Токен VK (Enter - отмена; инструкция - VK-README.txt):'
+        if ($null -eq $line) { return }
+        $line = [string]$line
+        if (-not $line.Trim()) { return }
+        $tok = Set-VkToken $line
+        if (-not $tok) {
+            Set-Message 'Токен не распознан. Вставьте значение access_token или ссылку, где оно есть.' -IsError
+            return
+        }
+    } else {
+        $title = 'VK Музыка - аккаунт'
+        $hotkeys = 'Enter: открыть браузер . Tab: вставить токен . Esc: отмена'
+        $status = 'Нажми Enter — откроется браузер VK для входа и получения токена.'
+        $statusColor = 'Yellow'
+        $lines = @(
+            '1. Нажми Enter или открой в браузере ссылку VK:',
+            ('   ' + [string]$script:VkAuthUrl),
+            '2. Разреши доступ приложению (права: audio, offline).',
+            '3. Тебя перебросит на пустую страницу oauth.vk.com/blank.html.',
+            '4. Скопируй из адресной строки значение access_token=... (до знака &).',
+            '5. Нажми Tab и вставь токен.'
+        )
+        Show-AuthPanel -Title $title -Lines $lines -Status $status -StatusColor $statusColor -Hotkeys $hotkeys
+        $done = $false
+        while (-not $done) {
+            $ev = $null
+            try { $ev = Get-ConsoleInputEvent } catch { $ev = $null }
+            if ($null -eq $ev) { Start-Sleep -Milliseconds 35; continue }
+            if ($ev.Kind -ne 'key') { continue }
+            $ki = $ev.Key
+            if ($ki.Key -eq [ConsoleKey]::Escape) { break }
+            if ($ki.Key -eq [ConsoleKey]::Enter) {
+                if (Open-UrlInBrowser ([string]$script:VkAuthUrl)) {
+                    $status = 'Браузер открыт. После входа скопируй access_token из адресной строки и нажми Tab.'
+                    $statusColor = 'Yellow'
+                } else {
+                    $status = 'Не удалось открыть браузер. Скопируй ссылку выше и открой её вручную.'
+                    $statusColor = 'Red'
+                }
+                Show-AuthPanel -Title $title -Lines $lines -Status $status -StatusColor $statusColor -Hotkeys $hotkeys
+                continue
+            }
+            if ($ki.Key -eq [ConsoleKey]::Tab) {
+                $line = Read-ConsolePrompt 'Токен VK (Enter - отмена):'
+                if ($null -ne $line -and ([string]$line).Trim()) {
+                    $t = Set-VkToken ([string]$line)
+                    if ($t) { $tok = $t; $done = $true; break }
+                    $status = 'Токен не распознан. Вставьте значение access_token или ссылку, где оно есть (Tab).'
+                    $statusColor = 'Red'
+                }
+                Show-AuthPanel -Title $title -Lines $lines -Status $status -StatusColor $statusColor -Hotkeys $hotkeys
+                continue
+            }
+        }
+        $script:RedrawRequested = $true
+        try { [Console]::CursorVisible = $false } catch { }
+        if (-not $done -or -not $tok) { return }
     }
     if ($script:VkSaveError) {
         Set-Message ("Токен принят, но не сохранён в vk-token.txt: " + $script:VkSaveError) -DurationSeconds 8 -IsError
@@ -2609,6 +2750,38 @@ function Invoke-VolumeChange {
     }
     try { $script:Wmp.settings.volume = [int]$script:Volume } catch { }
     $script:RedrawRequested = $true
+}
+
+function Invoke-MouseWheel {
+    # Колесо мыши: без Alt - прокрутка списка текущей вкладки (и окна плейлистов); с зажатым Alt - громкость (+/-5% за щелчок).
+    # Стрелки вверх/вниз по-прежнему меняют громкость и не меняются.
+    param([int]$Delta, [bool]$Alt = $false)
+    if ($Delta -eq 0) { return }
+    $steps = [int][Math]::Ceiling([Math]::Abs($Delta) / 120.0)
+    if ($steps -lt 1) { $steps = 1 }
+    $dir = 1
+    if ($Delta -lt 0) { $dir = -1 }
+    if ($Alt) { Invoke-VolumeChange (5 * $dir * $steps); return }
+    # Прокрутка списка: колесо вниз (Delta<0) - к следующему треку, колесо вверх - к предыдущему.
+    $listDir = -$dir
+    if ($script:PlaylistsOpen) {
+        try { Move-PlaylistsCursor ($listDir * $steps) } catch { }
+        return
+    }
+    if ($script:LyricsMode) { return }
+    $count = 0
+    try { $count = [int](Get-ActiveCount) } catch { $count = 0 }
+    if ($count -le 0) { return }
+    $cur = [int]$script:CursorIndex
+    if ($cur -lt 0) { $cur = 0 }
+    if ($cur -ge $count) { $cur = $count - 1 }
+    $new = $cur + $listDir * $steps
+    if ($new -lt 0) { $new = 0 }
+    if ($new -ge $count) { $new = $count - 1 }
+    if ($new -ne $script:CursorIndex) {
+        Set-Cursor $new
+        $script:RedrawRequested = $true
+    }
 }
 
 function Invoke-MuteToggle {
@@ -3591,48 +3764,144 @@ function Start-YandexDeviceAuth {
 function Invoke-YandexDeviceAuthFlow {
     # Вход по коду (OAuth Device Flow): сразу выдаёт access_token + refresh_token, поэтому токен потом продлевается сам
     # (перед истечением срока и при ответе 401), и "Моя волна" может работать постоянно.
+    # В UI-режиме показывает панель-инструкцию: Enter - открыть браузер, Tab - вставить токен вручную, Esc - отмена.
     param([int]$MaxPolls = 0)
     $script:InputBuffer = ''
+    $uiMode = ($script:UseUi -and $script:Interactive)
+    $code = $null
+    $startError = ''
     try { $code = Start-YandexDeviceAuth } catch {
-        Set-Message ('Яндекс Музыка: ' + $_.Exception.Message) -DurationSeconds 8 -IsError
-        $script:RedrawRequested = $true
-        return $false
+        $startError = [string]$_.Exception.Message
+        if (-not $uiMode) {
+            Set-Message ('Яндекс Музыка: ' + $startError) -DurationSeconds 8 -IsError
+            $script:RedrawRequested = $true
+            return $false
+        }
     }
-    $line = ' Вход в Яндекс Музыку: откройте ' + [string]$code.VerificationUrl + ' и введите код ' + [string]$code.UserCode + ' (ожидание подтверждения, Esc - отмена)'
+    $title = 'Яндекс Музыка - аккаунт'
+    $hotkeys = 'Enter: открыть браузер . Tab: вставить токен . Esc: отмена'
+    $status = 'Ожидаю подтверждение в браузере.'
+    $statusColor = 'Yellow'
+    if (-not $code) { $status = 'Не удалось начать вход по коду. Tab - вставить токен, Enter - повторить.'; $statusColor = 'Red' }
+    $buildLines = {
+        $ls = New-Object System.Collections.Generic.List[string]
+        if ($code) {
+            $ls.Add('1. Нажми Enter или открой в браузере ' + [string]$code.VerificationUrl)
+            $ls.Add('2. Введи в браузере код ' + [string]$code.UserCode)
+            $ls.Add('3. Подтверди вход в браузере. Здесь дождись статуса.')
+        } else {
+            $ls.Add('Не удалось начать вход по коду: ' + $startError)
+            $ls.Add('Проверьте интернет или нажмите Tab, чтобы вставить токен вручную.')
+        }
+        return ,$ls
+    }
     $uiLine = $false
-    if ($script:UseUi -and $script:Interactive) {
-        try {
-            $wh = [Console]::WindowHeight; $ww = [Console]::WindowWidth
-            if ($wh -ge 1 -and $ww -ge 4) {
-                $maxW = [Math]::Max(1, $ww - 1)
-                $t = $line; if ($t.Length -gt $maxW) { $t = $t.Substring(0, $maxW) }
-                [Console]::SetCursorPosition(0, $wh - 1)
-                [Console]::ResetColor()
-                [Console]::ForegroundColor = [ConsoleColor]::Yellow
-                [Console]::Write($t.PadRight($maxW))
-                [Console]::ResetColor()
-                $uiLine = $true
+    if ($uiMode) {
+        $initLines = & $buildLines
+        Show-AuthPanel -Title $title -Lines $initLines -Status $status -StatusColor $statusColor -Hotkeys $hotkeys
+    } else {
+        $line = ''
+        if ($code) { $line = ' Вход в Яндекс Музыку: откройте ' + [string]$code.VerificationUrl + ' и введите код ' + [string]$code.UserCode + ' (ожидание подтверждения, Esc - отмена)' }
+        if ($script:UseUi -and $script:Interactive) {
+            try {
+                $wh = [Console]::WindowHeight; $ww = [Console]::WindowWidth
+                if ($wh -ge 1 -and $ww -ge 4) {
+                    $maxW = [Math]::Max(1, $ww - 1)
+                    $t2 = $line; if ($t2.Length -gt $maxW) { $t2 = $t2.Substring(0, $maxW) }
+                    [Console]::SetCursorPosition(0, $wh - 1)
+                    [Console]::ResetColor()
+                    [Console]::ForegroundColor = [ConsoleColor]::Yellow
+                    [Console]::Write($t2.PadRight($maxW))
+                    [Console]::ResetColor()
+                    $uiLine = $true
+                }
+            } catch { $uiLine = $false }
+        } elseif (-not $script:UseUi) { try { [Console]::WriteLine($line) } catch { } }
+    }
+    $deadline = (Get-Date).AddSeconds(300)
+    $interval = 1
+    if ($code) {
+        $deadline = (Get-Date).AddSeconds([int]$code.ExpiresIn)
+        $interval = [int]$code.Interval
+        if ($interval -lt 1) { $interval = 1 }
+    }
+    $polls = 0; $result = $null; $cancelled = $false; $manualOk = $false; $errText = ''
+    while ($true) {
+        if (-not $code) {
+            if (-not $uiMode) { break }
+            # Ждём действий пользователя: Esc - отмена, Tab - ручной токен, Enter - повторить получение кода.
+            $ev = $null
+            try { $ev = Get-ConsoleInputEvent } catch { $ev = $null }
+            if ($null -eq $ev) { Start-Sleep -Milliseconds 40; continue }
+            if ($ev.Kind -ne 'key') { continue }
+            $ki = $ev.Key
+            if ($ki.Key -eq [ConsoleKey]::Escape) { $cancelled = $true; break }
+            if ($ki.Key -eq [ConsoleKey]::Tab) {
+                $ml = Read-ConsolePrompt 'Токен Яндекса (Enter - отмена):'
+                if ($null -ne $ml -and ([string]$ml).Trim()) {
+                    if (Complete-YandexTokenPaste -Raw ([string]$ml)) { $manualOk = $true; break }
+                    $status = 'Токен не распознан. Попробуйте ещё раз (Tab) или откройте браузер (Enter).'; $statusColor = 'Red'
+                }
+                $lsNow = & $buildLines
+                Show-AuthPanel -Title $title -Lines $lsNow -Status $status -StatusColor $statusColor -Hotkeys $hotkeys
+                continue
             }
-        } catch { $uiLine = $false }
-    } elseif (-not $script:UseUi) { try { [Console]::WriteLine($line) } catch { } }
-    $deadline = (Get-Date).AddSeconds([int]$code.ExpiresIn)
-    $interval = [int]$code.Interval
-    if ($interval -lt 1) { $interval = 1 }
-    $polls = 0; $result = $null; $cancelled = $false; $errText = ''
-    while ((Get-Date) -lt $deadline) {
+            if ($ki.Key -eq [ConsoleKey]::Enter) {
+                try {
+                    $code = Start-YandexDeviceAuth
+                    $startError = ''
+                    $deadline = (Get-Date).AddSeconds([int]$code.ExpiresIn)
+                    $interval = [int]$code.Interval
+                    if ($interval -lt 1) { $interval = 1 }
+                    $status = 'Ожидаю подтверждение в браузере.'; $statusColor = 'Yellow'
+                } catch {
+                    $startError = [string]$_.Exception.Message
+                    $status = 'Не удалось начать вход по коду. Tab - вставить токен, Enter - повторить.'; $statusColor = 'Red'
+                }
+                $lsNow = & $buildLines
+                Show-AuthPanel -Title $title -Lines $lsNow -Status $status -StatusColor $statusColor -Hotkeys $hotkeys
+                continue
+            }
+            continue
+        }
+        if ((Get-Date) -ge $deadline) { break }
         $waitUntil = (Get-Date).AddSeconds($interval)
         while ((Get-Date) -lt $waitUntil) {
-            if ($script:Interactive -and $script:UseUi) {
-                try {
-                    if ([Console]::KeyAvailable) {
-                        $ki = [Console]::ReadKey($true)
+            if ($uiMode) {
+                $ev = $null
+                try { $ev = Get-ConsoleInputEvent } catch { $ev = $null }
+                while ($null -ne $ev) {
+                    if ($ev.Kind -eq 'key') {
+                        $ki = $ev.Key
                         if ($ki.Key -eq [ConsoleKey]::Escape) { $cancelled = $true; break }
+                        elseif ($ki.Key -eq [ConsoleKey]::Tab) {
+                            $ml = Read-ConsolePrompt 'Токен Яндекса (Enter - отмена):'
+                            if ($null -ne $ml -and ([string]$ml).Trim()) {
+                                if (Complete-YandexTokenPaste -Raw ([string]$ml)) { $manualOk = $true; break }
+                                $status = 'Токен не распознан. Попробуйте ещё раз (Tab) или откройте браузер (Enter).'; $statusColor = 'Red'
+                            }
+                            $lsNow = & $buildLines
+                            Show-AuthPanel -Title $title -Lines $lsNow -Status $status -StatusColor $statusColor -Hotkeys $hotkeys
+                        }
+                        elseif ($ki.Key -eq [ConsoleKey]::Enter) {
+                            if (Open-UrlInBrowser ([string]$code.VerificationUrl)) {
+                                $status = 'Браузер открыт. Ожидаю подтверждение в браузере.'; $statusColor = 'Yellow'
+                            } else {
+                                $status = 'Не удалось открыть браузер. Откройте вручную: ' + [string]$code.VerificationUrl; $statusColor = 'Red'
+                            }
+                            $lsNow = & $buildLines
+                            Show-AuthPanel -Title $title -Lines $lsNow -Status $status -StatusColor $statusColor -Hotkeys $hotkeys
+                        }
                     }
-                } catch { }
+                    if ($cancelled -or $manualOk) { break }
+                    $ev = Get-ConsoleInputEvent
+                }
+                if ($cancelled -or $manualOk) { break }
             }
-            Start-Sleep -Milliseconds 100
+            Start-Sleep -Milliseconds 40
         }
-        if ($cancelled) { break }
+        if ($cancelled -or $manualOk) { break }
+        if ((Get-Date) -ge $deadline) { break }
         $polls++
         $r = Invoke-YandexOAuthRequest -Path '/token' -Fields @{
             grant_type = 'device_code'; code = [string]$code.DeviceCode
@@ -3640,15 +3909,23 @@ function Invoke-YandexDeviceAuthFlow {
         }
         if ($r.Ok) { $result = $r.Data; break }
         $er = [string]$r.Error
-        if ($er -eq 'authorization_pending') { }
-        elseif ($er -eq 'slow_down') { $interval += 5 }
+        if ($er -eq 'authorization_pending') {
+            if ($uiMode) { $status = 'Ожидаю подтверждение в браузере.'; $statusColor = 'Yellow' }
+        }
+        elseif ($er -eq 'slow_down') {
+            $interval += 5
+            if ($uiMode) { $status = 'Ожидаю подтверждение в браузере...'; $statusColor = 'Yellow' }
+        }
         elseif ($er -eq 'expired_token') { $errText = 'код входа истёк, нажмите K и получите новый код.'; break }
         elseif ($er -eq 'access_denied') { $errText = 'вход отклонён.'; break }
         else { $errText = [string]$r.Description; if (-not $errText) { $errText = 'ошибка входа по коду (' + $er + ').' }; break }
         if ($MaxPolls -gt 0 -and $polls -ge $MaxPolls) { break }
     }
-    if ($uiLine) { try { [Console]::CursorVisible = $false } catch { } }
+    if ($uiMode) {
+        try { [Console]::CursorVisible = $false } catch { }
+    } elseif ($uiLine) { try { [Console]::CursorVisible = $false } catch { } }
     $script:RedrawRequested = $true
+    if ($manualOk) { return $true }
     if (-not $result) {
         if ($cancelled) { Set-Message 'Вход по коду отменён.' -DurationSeconds 3 }
         elseif ($errText) { Set-Message ('Яндекс Музыка: вход по коду: ' + $errText) -DurationSeconds 8 -IsError }
@@ -3680,7 +3957,6 @@ function Invoke-YandexDeviceAuthFlow {
     Resume-YandexWaveAfterAuth
     return $true
 }
-
 function Resume-YandexWaveAfterAuth {
     # После входа/обновления токена «Моя волна», ждавшая повтор, пробует продолжить сразу.
     try {
@@ -3700,13 +3976,14 @@ function Initialize-YandexReadme {
         '',
         'Способ 1 (рекомендуется) — автоматический вход по коду (OAuth Device Flow):',
         '1. Запустите Radio.cmd, перейдите на вкладку "Яндекс Музыка" (Tab) и нажмите K.',
-        '2. В строке ввода введите: код   (и нажмите Enter).',
-        '3. Внизу появится ссылка https://ya.ru/device и код (например, ab12cd34).',
-        '4. Откройте ссылку в браузере, войдите в свой Яндекс-аккаунт и введите этот код.',
-        '5. Плеер сам получит токен и сохранит его в yandex-token.txt вместе с refresh-токеном.',
+        '2. Откроется окно входа: нажмите Enter — браузер откроет https://ya.ru/device с кодом',
+        '   (или откройте ссылку вручную; код, например ab12cd34, показан в окне входа).',
+        '3. Войдите в свой Яндекс-аккаунт и подтвердите вход в браузере.',
+        '4. Плеер сам дождётся статуса, получит токен и сохранит его в yandex-token.txt вместе с refresh-токеном.',
         '   Срок действия токена продлевается автоматически (перед истечением и при ответе 401),',
         '   поэтому токен не "заканчивается" и "Моя волна" может работать постоянно.',
         '   (Вход по коду работает, пока страница подтверждения открыта; код действует 5 минут.)',
+        '   В окне входа: Enter - открыть браузер, Tab - вставить токен вручную, Esc - отмена.',
         '',
         'Способ 2 — OAuth-ссылка (токен действует около года, продление только заменой токена):',
         '1. Войдите в аккаунт Яндекс Музыки в браузере: https://music.yandex.ru',
@@ -3720,7 +3997,7 @@ function Initialize-YandexReadme {
         'Способ 3 — взять токен из сайта music.yandex.ru (F12 -> Сеть -> Заголовки запроса):',
         '   найдите "Authorization: OAuth y0_..." и скопируйте значение после "OAuth ".',
         '',
-        'Ввод токена вручную: Radio.cmd -> вкладка "Яндекс Музыка" (Tab) -> клавиша K -> вставить токен -> Enter.',
+        'Ввод токена вручную: Radio.cmd -> вкладка "Яндекс Музыка" (Tab) -> K -> Tab (вставить токен) -> Enter.',
         'Можно вставить и JSON вида {"access_token":"...","refresh_token":"...","expires_at":...} — тогда',
         'плеер тоже сможет продлевать токен сам. Токен хранится в yandex-token.txt рядом со скриптом.',
         'Если заменить yandex-token.txt вручную, плеер подхватит новый токен без перезапуска.',
@@ -3734,7 +4011,7 @@ function Initialize-YandexReadme {
         '  Волна каждый раз разная на одном токене: продолжение цепочки (queue + фидбек), смена',
         '  настроек станции (настроение/разнообразие) и пропуск недавно игравших треков (до 100).',
         '- B — ваши плейлисты Яндекс Музыки (отдельное окно: стрелки - выбор, Enter - загрузить, F5 - обновить, Esc - закрыть).',
-        '- K — ввести/сменить токен (или введите "код" для автоматического входа).',
+        '- K — окно входа в аккаунт: Enter открыть браузер (ya.ru/device), Tab вставить токен, Esc отмена.',
         '- E — повтор (весь список -> один текущий трек -> выкл), Z — перемешивание (вперемешку).',
         '- Треки кэшируются в %TEMP%\PsRadioYandexCache (12 часов).',
         '',
@@ -5069,22 +5346,15 @@ function Invoke-YandexSearchPrompt {
     Invoke-YandexSearch -Query $q
 }
 
-function Invoke-YandexTokenPrompt {
-    if (-not $script:Interactive) { return }
-    $script:InputBuffer = ''
-    $line = Read-ConsolePrompt 'Токен Яндекса: вставьте токен или "код" (автовход); Enter - отмена:'
-    if ($null -eq $line) { return }
-    $raw = ([string]$line).Trim()
-    if (-not $raw) { return }
-    if ($raw -match '^(?i)(код|code)$') {
-        # Автоматический вход по коду: токен + refresh_token, продление без участия пользователя.
-        [void](Invoke-YandexDeviceAuthFlow)
-        return
-    }
+function Complete-YandexTokenPaste {
+    # Ручная вставка токена Яндекса (из панели входа по Tab или из обычного приглашения).
+    param([string]$Raw)
+    $raw = ([string]$Raw).Trim()
+    if (-not $raw) { return $false }
     $tok = Set-YandexToken $raw
     if (-not $tok) {
         Set-Message 'Токен не распознан. Вставьте сам токен, строку "OAuth ..." или ссылку с access_token=...' -IsError
-        return
+        return $false
     }
     if ($script:YandexSaveError) { Set-Message ("Токен принят, но не сохранён в yandex-token.txt: " + $script:YandexSaveError) -DurationSeconds 8 -IsError }
     elseif ($script:YandexRefreshToken) { Set-Message 'Токен Яндекс Музыки сохранён (yandex-token.txt), срок действия продлевается автоматически.' -DurationSeconds 5 }
@@ -5097,6 +5367,27 @@ function Invoke-YandexTokenPrompt {
     }
     Resume-YandexWaveAfterAuth
     $script:RedrawRequested = $true
+    return $true
+}
+
+function Invoke-YandexTokenPrompt {
+    if (-not $script:Interactive) { return }
+    $script:InputBuffer = ''
+    if ($script:UseUi) {
+        # В UI сразу показываем панель входа по коду: Enter - открыть браузер, Tab - вставить токен, Esc - отмена.
+        [void](Invoke-YandexDeviceAuthFlow)
+        return
+    }
+    $line = Read-ConsolePrompt 'Токен Яндекса: вставьте токен или "код" (автовход); Enter - отмена:'
+    if ($null -eq $line) { return }
+    $raw = ([string]$line).Trim()
+    if (-not $raw) { return }
+    if ($raw -match '^(?i)(код|code)$') {
+        # Автоматический вход по коду: токен + refresh_token, продление без участия пользователя.
+        [void](Invoke-YandexDeviceAuthFlow)
+        return
+    }
+    [void](Complete-YandexTokenPaste -Raw $raw)
 }
 
 function Show-YandexStatus {
@@ -5140,6 +5431,138 @@ namespace PsRadio {
     } catch { $script:VtEnabled = $false }
     if (-not $script:VtEnabled -and $env:WT_SESSION) { $script:VtEnabled = $true }
     $script:VtImages = $script:VtEnabled
+}
+
+function Initialize-ConsoleInput {
+    # Низкоуровневый ввод консоли: клавиши + колесо мыши (ReadConsoleInput). Включает ENABLE_MOUSE_INPUT и отключает QuickEdit,
+    # чтобы колесо мыши приходило в плеер (прокрутка списка; с зажатым Alt - громкость). Режим восстанавливается при выходе.
+    $script:InputMouseEnabled = $false
+    try {
+        if (-not ('PsRadio.ConsoleInput' -as [type])) {
+            Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+namespace PsRadio {
+    public sealed class InputEvent {
+        public string Kind;
+        public ConsoleKeyInfo Key;
+        public int WheelDelta;
+        public bool Alt;
+        public bool Ctrl;
+        public bool Shift;
+    }
+    public static class ConsoleInput {
+        [StructLayout(LayoutKind.Sequential)] public struct COORD { public short X; public short Y; }
+        [StructLayout(LayoutKind.Sequential)]
+        public struct KEY_EVENT_RECORD {
+            public int bKeyDown;
+            public ushort wRepeatCount;
+            public ushort wVirtualKeyCode;
+            public ushort wVirtualScanCode;
+            public ushort UnicodeChar;
+            public uint dwControlKeyState;
+        }
+        [StructLayout(LayoutKind.Sequential)]
+        public struct MOUSE_EVENT_RECORD {
+            public COORD dwMousePosition;
+            public uint dwButtonState;
+            public uint dwControlKeyState;
+            public uint dwEventFlags;
+        }
+        [StructLayout(LayoutKind.Explicit)]
+        public struct INPUT_RECORD {
+            [FieldOffset(0)] public ushort EventType;
+            [FieldOffset(4)] public KEY_EVENT_RECORD KeyEvent;
+            [FieldOffset(4)] public MOUSE_EVENT_RECORD MouseEvent;
+        }
+        [DllImport("kernel32.dll", SetLastError = true)] private static extern IntPtr GetStdHandle(int nStdHandle);
+        [DllImport("kernel32.dll", SetLastError = true)] private static extern bool GetConsoleMode(IntPtr h, out uint mode);
+        [DllImport("kernel32.dll", SetLastError = true)] private static extern bool SetConsoleMode(IntPtr h, uint mode);
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)] private static extern bool ReadConsoleInputW(IntPtr h, [Out] INPUT_RECORD[] buf, uint len, out uint read);
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)] private static extern bool PeekConsoleInputW(IntPtr h, [Out] INPUT_RECORD[] buf, uint len, out uint read);
+        private static uint origMode = 0;
+        private static bool mouseOn = false;
+        public static bool EnableMouse() {
+            IntPtr h = GetStdHandle(-10);
+            uint mode = 0;
+            if (!GetConsoleMode(h, out mode)) return false;
+            uint newMode = (mode | 0x0080u | 0x0010u) & ~0x0040u;
+            if (!SetConsoleMode(h, newMode)) return false;
+            origMode = mode; mouseOn = true;
+            return true;
+        }
+        public static void RestoreMode() {
+            if (!mouseOn) return;
+            try { SetConsoleMode(GetStdHandle(-10), origMode); } catch { }
+            mouseOn = false;
+        }
+        public static InputEvent ReadEvent() {
+            try {
+                IntPtr h = GetStdHandle(-10);
+                INPUT_RECORD[] rec = new INPUT_RECORD[1];
+                uint read = 0;
+                while (true) {
+                    if (!PeekConsoleInputW(h, rec, 1, out read) || read == 0) return null;
+                    if (!ReadConsoleInputW(h, rec, 1, out read) || read == 0) return null;
+                    ushort et = rec[0].EventType;
+                    if (et == 1) {
+                        KEY_EVENT_RECORD k = rec[0].KeyEvent;
+                        if (k.bKeyDown == 0) continue;
+                        uint st = k.dwControlKeyState;
+                        bool alt = (st & 0x0003u) != 0;
+                        bool ctrl = (st & 0x000Cu) != 0;
+                        bool shift = (st & 0x0010u) != 0;
+                        InputEvent ev = new InputEvent();
+                        ev.Kind = "key";
+                        ev.Alt = alt; ev.Ctrl = ctrl; ev.Shift = shift;
+                        ev.Key = new ConsoleKeyInfo((char)k.UnicodeChar, (ConsoleKey)k.wVirtualKeyCode, shift, alt, ctrl);
+                        return ev;
+                    }
+                    if (et == 2) {
+                        MOUSE_EVENT_RECORD m = rec[0].MouseEvent;
+                        if ((m.dwEventFlags & 0x0004u) != 0) {
+                            short delta = unchecked((short)(m.dwButtonState >> 16));
+                            uint st = m.dwControlKeyState;
+                            InputEvent ev = new InputEvent();
+                            ev.Kind = "wheel";
+                            ev.WheelDelta = (int)delta;
+                            ev.Alt = (st & 0x0003u) != 0;
+                            ev.Ctrl = (st & 0x000Cu) != 0;
+                            ev.Shift = (st & 0x0010u) != 0;
+                            return ev;
+                        }
+                        continue;
+                    }
+                    continue;
+                }
+            } catch { return null; }
+        }
+    }
+}
+'@
+        }
+        if ($script:Interactive -and $script:UseUi) {
+            try { $script:InputMouseEnabled = [bool][PsRadio.ConsoleInput]::EnableMouse() } catch { $script:InputMouseEnabled = $false }
+        }
+    } catch { }
+}
+
+function Close-ConsoleInput {
+    try { if ('PsRadio.ConsoleInput' -as [type]) { [PsRadio.ConsoleInput]::RestoreMode() } } catch { }
+}
+
+function Get-ConsoleInputEvent {
+    # Неблокирующее чтение одного события ввода: Kind='key' (Key) или Kind='wheel' (WheelDelta, Alt), либо $null.
+    if ('PsRadio.ConsoleInput' -as [type]) {
+        try { return [PsRadio.ConsoleInput]::ReadEvent() } catch { return $null }
+    }
+    try {
+        if ([Console]::KeyAvailable) {
+            $k = [Console]::ReadKey($true)
+            return [pscustomobject]@{ Kind = 'key'; Key = $k; WheelDelta = 0; Alt = $false; Ctrl = $false; Shift = $false }
+        }
+    } catch { }
+    return $null
 }
 
 function Initialize-CoverArt {
@@ -7717,16 +8140,6 @@ function Render-CoverPixelRows {
     return ,$rows
 }
 
-function Render-CoverCassetteRows {
-    # Стиль "кассета" (запасной режим без Sixel): кассета с обложкой на этикетке и вращающимися бобинами.
-    param($Art, [int]$W, [int]$H, [int]$Tick = 0)
-    $mode = Get-CoverGlyphMode
-    if ($mode -eq 'braille') { $rows = [PsRadio.CoverRenderer]::RenderCassetteRows($Art, $W, $H, $Tick, 24, 3) }
-    elseif ($mode -eq 'quad') { $rows = [PsRadio.CoverRenderer]::RenderCassetteRows($Art, $W, $H, $Tick, 24, 2) }
-    else { $rows = [PsRadio.CoverRenderer]::RenderCassetteRows($Art, $W, $H, $Tick, 24, 1) }
-    return ,$rows
-}
-
 function Render-CoverAsciiRows {
     # Стиль "ASCII": обложка из цветных символов (текстура 160x160).
     param($Art, [int]$W, [int]$H)
@@ -7849,21 +8262,20 @@ function Initialize-SixelArt {
 }
 
 function Get-CoverHdFrame {
-    # HD-арт (Sixel) для стилей "3D-обложка", "арт" и "кассета": настоящая пиксельная картинка без символьной сетки.
+    # HD-арт (Sixel) для стилей "3D-обложка" и "арт": настоящая пиксельная картинка без символьной сетки.
     # Возвращает строку с DCS-последовательностью Sixel (или $null, если HD-арт недоступен / стиль ASCII).
     param([int]$W, [int]$H, [string]$ForceStyle = '')
     if (-not $script:SixelReady -or -not $script:VtImages) { return $null }
     if ($W -lt 2 -or $H -lt 2) { return $null }
     $style = [string]$script:CoverStyle
     if ($ForceStyle) { $style = [string]$ForceStyle }
-    if ($style -eq 'pixel') { $style = 'art' }
-    if ($style -ne '3d' -and $style -ne 'art' -and $style -ne 'cassette') { return $null }
+    if ($style -eq 'pixel' -or $style -eq 'cassette') { $style = 'art' }
+    if ($style -ne '3d' -and $style -ne 'art') { return $null }
     $frame = 0
-    if (($style -eq '3d' -or $style -eq 'cassette') -and ($script:State -eq 'playing' -or $script:State -eq 'paused') -and ($script:CurrentSource -eq 'music' -or $script:CurrentSource -eq 'vk' -or $script:CurrentSource -eq 'yandex')) {
+    if ($style -eq '3d' -and ($script:State -eq 'playing' -or $script:State -eq 'paused') -and ($script:CurrentSource -eq 'music' -or $script:CurrentSource -eq 'vk' -or $script:CurrentSource -eq 'yandex')) {
         try {
             $pos = [double]$script:Wmp.controls.currentPosition
-            if ($style -eq '3d') { $frame = [int][Math]::Floor($pos * 6.0) % 48 }
-            else { $frame = [int][Math]::Floor($pos * 6.0) % 24 }
+            $frame = [int][Math]::Floor($pos * 6.0) % 48
             if ($frame -lt 0) { $frame = 0 }
         } catch { $frame = 0 }
     }
@@ -7877,16 +8289,11 @@ function Get-CoverHdFrame {
     if (-not $script:CoverSixelCache) { $script:CoverSixelCache = @{} }
     if ($script:CoverSixelCache.ContainsKey($ck)) { return $script:CoverSixelCache[$ck] }
     if (-not $script:CoverSixelPaletteCache) { $script:CoverSixelPaletteCache = @{} }
-    $pcKind = 'std'
-    if ($style -eq 'cassette') { $pcKind = 'cass' }
-    $pk = "$($info.KeyBase)|$($info.Kind)|hq2|$pcKind"
+    $pk = "$($info.KeyBase)|$($info.Kind)|hq2|std"
     $pal = $null
     if ($script:CoverSixelPaletteCache.ContainsKey($pk)) { $pal = $script:CoverSixelPaletteCache[$pk] }
     if ($null -eq $pal) {
-        try {
-            if ($style -eq 'cassette') { $pal = [PsRadio.CoverRenderer]::BuildSixelCassettePalette($info.Art) }
-            else { $pal = [PsRadio.CoverRenderer]::BuildSixelPalette($info.Art) }
-        } catch { $pal = $null }
+        try { $pal = [PsRadio.CoverRenderer]::BuildSixelPalette($info.Art) } catch { $pal = $null }
         if ($null -eq $pal) { return $null }
         if ($script:CoverSixelPaletteCache.Count -gt 24) { $script:CoverSixelPaletteCache = @{} }
         $script:CoverSixelPaletteCache[$pk] = $pal
@@ -7895,7 +8302,6 @@ function Get-CoverHdFrame {
     $br = [int]$script:BgR; $bg = [int]$script:BgG; $bb = [int]$script:BgB
     try {
         if ($style -eq '3d') { $dcs = [PsRadio.CoverRenderer]::RenderSlabSixel($pal, $info.Art, $frame, 48, $iw, $ih, $br, $bg, $bb) }
-        elseif ($style -eq 'cassette') { $dcs = [PsRadio.CoverRenderer]::RenderCassetteSixel($pal, $info.Art, $frame, 24, $iw, $ih, $br, $bg, $bb) }
         else { $dcs = [PsRadio.CoverRenderer]::RenderArtSixel($pal, $info.Art, $iw, $ih, $br, $bg, $bb) }
     } catch { $dcs = $null }
     if (-not $dcs) { return $null }
@@ -7935,14 +8341,13 @@ function Get-CoverDisplayRows {
     param([int]$W, [int]$H, [string]$ForceStyle = '')
     $style = [string]$script:CoverStyle
     if ($ForceStyle) { $style = [string]$ForceStyle }
-    if ($style -eq 'pixel') { $style = 'art' }
-    if ($style -ne 'art' -and $style -ne 'ascii' -and $style -ne 'cassette') { $style = '3d' }
+    if ($style -eq 'pixel' -or $style -eq 'cassette') { $style = 'art' }
+    if ($style -ne 'art' -and $style -ne 'ascii') { $style = '3d' }
     $angle = 0
-    if (($style -eq '3d' -or $style -eq 'cassette') -and ($script:State -eq 'playing' -or $script:State -eq 'paused') -and ($script:CurrentSource -eq 'music' -or $script:CurrentSource -eq 'vk' -or $script:CurrentSource -eq 'yandex')) {
+    if ($style -eq '3d' -and ($script:State -eq 'playing' -or $script:State -eq 'paused') -and ($script:CurrentSource -eq 'music' -or $script:CurrentSource -eq 'vk' -or $script:CurrentSource -eq 'yandex')) {
         try {
             $pos = [double]$script:Wmp.controls.currentPosition
-            if ($style -eq '3d') { $angle = [int][Math]::Floor($pos * 6.0) % 48 }
-            else { $angle = [int][Math]::Floor($pos * 6.0) % 24 }
+            $angle = [int][Math]::Floor($pos * 6.0) % 48
             if ($angle -lt 0) { $angle = 0 }
         } catch { $angle = 0 }
     }
@@ -7962,7 +8367,6 @@ function Get-CoverDisplayRows {
     try {
         if ($style -eq 'art') { $rows = Render-CoverPixelRows -Art $art -W $W -H $H }
         elseif ($style -eq 'ascii') { $rows = Render-CoverAsciiRows -Art $art -W $W -H $H }
-        elseif ($style -eq 'cassette') { $rows = Render-CoverCassetteRows -Art $art -W $W -H $H -Tick $angle }
         else { $rows = Render-CoverSlabRows -Art $art -W $W -H $H -AngleStep $angle }
     } catch { $rows = $null }
     if ($null -eq $rows) { return $null }
@@ -8117,8 +8521,7 @@ function Draw-LeftPanel {
     $styleRow = $timeRow + 1
     $styleName = '3D-обложка'
     $csName = [string]$script:CoverStyle
-    if ($csName -eq 'art' -or $csName -eq 'pixel') { $styleName = 'арт' }
-    elseif ($csName -eq 'cassette') { $styleName = 'кассета' }
+    if ($csName -eq 'art' -or $csName -eq 'pixel' -or $csName -eq 'cassette') { $styleName = 'арт' }
     elseif ($csName -eq 'ascii') { $styleName = 'ASCII' }
     Write-Cell $styleRow (' обложка: ' + $styleName + ' (C)') 'DarkGray'
     for ($rr = $styleRow + 1; $rr -le $H - 5; $rr++) { Write-Cell $rr '' 'Gray' }
@@ -9747,11 +10150,11 @@ function Get-SplitLayout {
 }
 
 function Get-CoverFrameSignature {
-    # Кадр анимации обложки: 3D-обложка вращается 6 раз в секунду (48 кадров), у кассеты вращаются бобины (24 кадра).
+    # Кадр вращения 3D-обложки: меняется 6 раз в секунду, пока трек играет (или на паузе).
     if (-not $script:VtImages) { return '' }
     $cs = [string]$script:CoverStyle
-    if ($cs -eq 'pixel') { $cs = 'art' }
-    if ($cs -ne '3d' -and $cs -ne 'cassette') { return '' }
+    if ($cs -eq 'pixel' -or $cs -eq 'cassette') { $cs = 'art' }
+    if ($cs -ne '3d') { return '' }
     if ($script:State -ne 'playing' -and $script:State -ne 'paused') { return '' }
     try {
         $winW = [Console]::WindowWidth; $winH = [Console]::WindowHeight
@@ -9759,14 +10162,9 @@ function Get-CoverFrameSignature {
         if ($w -lt 84 -or $h -lt 20) { return '' }
         $pos = [double]$script:Wmp.controls.currentPosition
     } catch { return '' }
-    if ($cs -eq '3d') {
-        $tick = [int][Math]::Floor($pos * 6.0) % 48
-        if ($tick -lt 0) { $tick = 0 }
-        return ('3d|' + $winW + 'x' + $winH + '|' + $tick)
-    }
-    $tick = [int][Math]::Floor($pos * 6.0) % 24
+    $tick = [int][Math]::Floor($pos * 6.0) % 48
     if ($tick -lt 0) { $tick = 0 }
-    return ('cass|' + $winW + 'x' + $winH + '|' + $tick)
+    return ('3d|' + $winW + 'x' + $winH + '|' + $tick)
 }
 
 function Draw-CoverFrame {
@@ -10052,6 +10450,7 @@ $script:Wmp = $null
 $script:NoReconnect = [bool]$NoReconnect
 $script:UseUi = $false
 $script:Interactive = $false
+$script:InputMouseEnabled = $false
 $script:DrawW = 79
 $script:DrawH = 24
 $script:DrawX = 0
@@ -10340,6 +10739,7 @@ if ($script:UseUi) {
             [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
         }
     } catch { $script:OrigOutputEncoding = $null }
+    try { Initialize-ConsoleInput } catch { }
     if ('PsRadio.CoverReader' -as [type]) { $script:CoverArtReady = $true }
     try {
         $script:OrigTitle = [Console]::Title
@@ -10375,11 +10775,16 @@ try {
         if ($script:Interactive) {
             try {
                 $guard = 0
-                while ([Console]::KeyAvailable -and $guard -lt 25) {
-                    $key = [Console]::ReadKey($true)
-                    Invoke-Key $key
+                while ($guard -lt 40) {
+                    $ev = Get-ConsoleInputEvent
+                    if ($null -eq $ev) { break }
                     $guard++
-                    if ($script:QuitRequested) { break }
+                    if ($ev.Kind -eq 'wheel') {
+                        Invoke-MouseWheel -Delta ([int]$ev.WheelDelta) -Alt ([bool]$ev.Alt)
+                    } elseif ($ev.Kind -eq 'key') {
+                        Invoke-Key $ev.Key
+                        if ($script:QuitRequested) { break }
+                    }
                 }
             } catch {
                 $script:Interactive = $false
@@ -10501,6 +10906,7 @@ try {
 }
 finally {
     if ($script:UseUi) { Close-Tray }
+    Close-ConsoleInput
     if ($script:CoverFontRestore) {
         try { [void][PsRadio.ConsoleFont]::RestoreState($script:CoverFontRestore) } catch { }
         $script:CoverFontRestore = $null
