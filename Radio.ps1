@@ -46,18 +46,22 @@
     для VK - из альбома, для Яндекс Музыки - из альбома; если обложки нет нигде - одна из обложек по
     умолчанию из папки Covers рядом со скриптом, стабильно выбранная по треку) и полоса
     времени с названием (заполненная часть полосы - случайного яркого цвета).
-    Обложка рисуется крупно, больше половины ширины окна; клавиша C переключает три стиля:
+    Обложка рисуется крупно, больше половины ширины окна; клавиша C переключает четыре стиля:
     "3D-обложка" (вращающаяся на полные 360° квадратная карточка на прозрачном фоне,
-    без звёзд и кольца; спереди - обложка, сзади - та же обложка в тёмном холодном тоне
-    с рамкой и эмблемой-пластинкой, поэтому полный оборот 360° хорошо заметен; видна
-    толщина), "арт" (квадратная обложка крупно, как настоящая картинка) и "ASCII"
-    (обложка из цветных символов, текстура 160x160, расширенная шкала из 28 символов).
-    В Windows Terminal 1.22+ стили "3D-обложка" и "арт" рисуются как настоящие пиксельные
-    картинки через Sixel: полноцветная текстура 1024x1024 (24 бита на пиксель, без палитры
-    и дизеринга, высококачественное уменьшение/бикубика и повышение резкости), адаптивная
-    палитра 256 цветов, HD-качество без символьной сетки; размер картинки подстраивается
-    под знакоместа терминала (RADIO_HD_ART=0 отключает HD-арт). Radio.cmd сам открывает
-    Windows Terminal, если он установлен (RADIO_NO_WT=1 - запуск в текущей консоли).
+    без звёзд, кольца и диска; спереди - обложка, сзади - та же обложка в тёмном холодном
+    тоне с рамкой, поэтому полный оборот 360° хорошо заметен; видна толщина),
+    "арт" (квадратная обложка крупно, как настоящая картинка), "кассета" (ретро-кассета:
+    корпус с винтами, бумажная этикетка с обложкой на месте картинки и окно с лентой и
+    вращающимися бобинами) и "ASCII" (обложка из цветных символов, текстура 160x160,
+    расширенная шкала из 28 символов).
+    В Windows Terminal 1.22+ стили "3D-обложка", "арт" и "кассета" рисуются как настоящие
+    пиксельные картинки через Sixel: полноцветная текстура 1024x1024 (24 бита на пиксель,
+    без палитры и дизеринга, высококачественное уменьшение/бикубика и повышение резкости),
+    адаптивная палитра до 255 цветов, HD-качество без символьной сетки; размер картинки
+    подстраивается под знакоместа терминала (RADIO_HD_ART=0 отключает HD-арт). Кадры HD-арта
+    непрозрачные (фон = цвет терминала), поэтому при вращении и анимации новый кадр заменяет
+    старый без очистки и мерцания. Radio.cmd сам открывает Windows Terminal, если он
+    установлен (RADIO_NO_WT=1 - запуск в текущей консоли).
     Если Sixel недоступен (классическая консоль, старый терминал), включается запасной
     символьный режим: в Windows Terminal (Cascadia Mono) и в классической консоли с
     установленным Cascadia Mono (шрифт переключается на время работы плеера и возвращается
@@ -1060,6 +1064,9 @@ function Invoke-CoverStyleToggle {
         $script:CoverStyle = 'art'
         Set-Message 'Стиль обложки: арт.' -DurationSeconds 2
     } elseif ($cur -eq 'art' -or $cur -eq 'pixel') {
+        $script:CoverStyle = 'cassette'
+        Set-Message 'Стиль обложки: кассета.' -DurationSeconds 2
+    } elseif ($cur -eq 'cassette') {
         $script:CoverStyle = 'ascii'
         Set-Message 'Стиль обложки: ASCII.' -DurationSeconds 2
     } else {
@@ -6171,13 +6178,10 @@ namespace PsRadio {
                             r0 = br0 * shade; g0 = bg0 * shade; b0 = bb0 * shade;
                         } else {
                             double sh2 = shade * 0.90;
-                            r0 = br0 * sh2 * 0.46; g0 = bg0 * sh2 * 0.50; b0 = bb0 * sh2 * 0.68;
+                            r0 = br0 * sh2 * 0.58; g0 = bg0 * sh2 * 0.62; b0 = bb0 * sh2 * 0.78;
                             double ux = ((rel - face0) / fw) * Wf, uy = vv * Hf;
                             double ed = Math.Min(Math.Min(ux, Wf - ux), Math.Min(uy, Hf - uy));
-                            double er, eg, eb;
-                            if (SampleBackEmblem(ux, uy, Wf, Hf, out er, out eg, out eb)) {
-                                r0 = er * shade; g0 = eg * shade; b0 = eb * shade;
-                            } else if (ed < 1.1) {
+                            if (ed < 1.4) {
                                 r0 = 124 * shade; g0 = 120 * shade; b0 = 186 * shade;
                             }
                         }
@@ -6259,13 +6263,10 @@ namespace PsRadio {
                             r0 = br0 * shade; g0 = bg0 * shade; b0 = bb0 * shade;
                         } else {
                             double sh2 = shade * 0.90;
-                            r0 = br0 * sh2 * 0.46; g0 = bg0 * sh2 * 0.50; b0 = bb0 * sh2 * 0.68;
+                            r0 = br0 * sh2 * 0.58; g0 = bg0 * sh2 * 0.62; b0 = bb0 * sh2 * 0.78;
                             double ux = ((rel - face0) / fw) * Wf, uy = vv * Hf;
                             double ed = Math.Min(Math.Min(ux, Wf - ux), Math.Min(uy, Hf - uy));
-                            double er, eg, eb;
-                            if (SampleBackEmblem(ux, uy, Wf, Hf, out er, out eg, out eb)) {
-                                r0 = er * shade; g0 = eg * shade; b0 = eb * shade;
-                            } else if (ed < 1.1) {
+                            if (ed < 1.4) {
                                 r0 = 124 * shade; g0 = 120 * shade; b0 = 186 * shade;
                             }
                         }
@@ -6474,13 +6475,10 @@ namespace PsRadio {
                             r0 = br0 * shade; g0 = bg0 * shade; b0 = bb0 * shade;
                         } else {
                             double sh2 = shade * 0.90;
-                            r0 = br0 * sh2 * 0.46; g0 = bg0 * sh2 * 0.50; b0 = bb0 * sh2 * 0.68;
+                            r0 = br0 * sh2 * 0.58; g0 = bg0 * sh2 * 0.62; b0 = bb0 * sh2 * 0.78;
                             double ux = ((rel - face0) / fw) * Wf, uy = vv * Hf;
                             double ed = Math.Min(Math.Min(ux, Wf - ux), Math.Min(uy, Hf - uy));
-                            double er, eg, eb;
-                            if (SampleBackEmblem(ux, uy, Wf, Hf, out er, out eg, out eb)) {
-                                r0 = er * shade; g0 = eg * shade; b0 = eb * shade;
-                            } else if (ed < 1.6) {
+                            if (ed < 1.4) {
                                 r0 = 124 * shade; g0 = 120 * shade; b0 = 186 * shade;
                             }
                         }
@@ -6511,14 +6509,9 @@ namespace PsRadio {
         }
         private struct SixelBin { public int R, G, B, W; }
 
-        // Адаптивная палитра (256 цветов) по текстуре обложки: медианное разрезание 5-битной гистограммы RGB + LUT.
-        public static SixelPalette BuildSixelPalette(PixelArt art) {
-            int n = art.R.Length;
-            int[] hist = new int[32768];
-            for (int i = 0; i < n; i++) {
-                int bi = ((art.R[i] >> 3) << 10) | ((art.G[i] >> 3) << 5) | (art.B[i] >> 3);
-                hist[bi]++;
-            }
+        // Адаптивная палитра (до 255 цветов) по текстуре обложки: медианное разрезание 5-битной гистограммы RGB + LUT.
+        // Можно добавить фиксированные цвета (например, цвета корпуса кассеты) - они идут первыми и не смещаются.
+        private static SixelPalette BuildSixelPaletteFromHist(int[] hist, int maxBoxes, List<byte[]> fixedColors) {
             List<SixelBin> bins = new List<SixelBin>(4096);
             for (int bi = 0; bi < 32768; bi++) {
                 if (hist[bi] == 0) continue;
@@ -6527,8 +6520,8 @@ namespace PsRadio {
                 bins.Add(sb);
             }
             List<SixelBin[]> boxes = new List<SixelBin[]>();
-            boxes.Add(bins.ToArray());
-            while (boxes.Count < 256) {
+            if (bins.Count > 0) boxes.Add(bins.ToArray());
+            while (boxes.Count < maxBoxes) {
                 int best = -1; double bestScore = 0; int bestCh = 0;
                 for (int k = 0; k < boxes.Count; k++) {
                     SixelBin[] bx = boxes[k];
@@ -6562,15 +6555,20 @@ namespace PsRadio {
                 Array.Copy(box, 0, left, 0, cut); Array.Copy(box, cut, right, 0, box.Length - cut);
                 boxes[best] = left; boxes.Add(right);
             }
-            int pc = Math.Min(256, boxes.Count);
+            int fixedN = (fixedColors == null) ? 0 : fixedColors.Count;
+            int pc = fixedN + Math.Min(maxBoxes, boxes.Count);
+            if (pc < 1) pc = 1;
             byte[] pr = new byte[pc], pg = new byte[pc], pb = new byte[pc];
-            for (int k = 0; k < pc; k++) {
+            for (int k = 0; k < fixedN; k++) {
+                pr[k] = fixedColors[k][0]; pg[k] = fixedColors[k][1]; pb[k] = fixedColors[k][2];
+            }
+            for (int k = 0; k < boxes.Count && fixedN + k < pc; k++) {
                 SixelBin[] bx = boxes[k]; double sr = 0, sg = 0, sbv = 0; long sw = 0;
                 for (int j = 0; j < bx.Length; j++) {
                     SixelBin b = bx[j]; long w = b.W;
                     sr += (b.R * 8 + 4) * w; sg += (b.G * 8 + 4) * w; sbv += (b.B * 8 + 4) * w; sw += w;
                 }
-                pr[k] = ToByte(sr / sw); pg[k] = ToByte(sg / sw); pb[k] = ToByte(sbv / sw);
+                pr[fixedN + k] = ToByte(sr / sw); pg[fixedN + k] = ToByte(sg / sw); pb[fixedN + k] = ToByte(sbv / sw);
             }
             int[] p32r = new int[pc], p32g = new int[pc], p32b = new int[pc];
             for (int k = 0; k < pc; k++) { p32r[k] = (pr[k] + 4) >> 3; p32g[k] = (pg[k] + 4) >> 3; p32b[k] = (pb[k] + 4) >> 3; }
@@ -6590,6 +6588,69 @@ namespace PsRadio {
             return p;
         }
 
+        public static SixelPalette BuildSixelPalette(PixelArt art) {
+            // До 255 цветов: 256-й индекс (255) резервируется под цвет фона терминала в Sixel-кадре.
+            int n = art.R.Length;
+            int[] hist = new int[32768];
+            for (int i = 0; i < n; i++) {
+                int bi = ((art.R[i] >> 3) << 10) | ((art.G[i] >> 3) << 5) | (art.B[i] >> 3);
+                hist[bi]++;
+            }
+            return BuildSixelPaletteFromHist(hist, 255, null);
+        }
+
+        // Акцентный цвет обложки (самый насыщенный яркий оттенок) - для деталей кассеты.
+        private static void ComputeAccent(PixelArt art, out double ar, out double ag, out double ab) {
+            int n = art.R.Length;
+            double best = -1;
+            double sumR = 0, sumG = 0, sumB = 0, sumW = 0;
+            for (int i = 0; i < n; i += 67) {
+                int r = art.R[i], g = art.G[i], b = art.B[i];
+                int mx = Math.Max(r, Math.Max(g, b)), mn = Math.Min(r, Math.Min(g, b));
+                int sat = mx - mn;
+                double score = sat * (0.30 + mx / 255.0) * (mx >= 60 ? 1.0 : mx / 60.0);
+                if (score > best) {
+                    best = score;
+                    sumR = r; sumG = g; sumB = b; sumW = 1;
+                } else if (score > best * 0.88 && score > 8) {
+                    sumR += r; sumG += g; sumB += b; sumW++;
+                }
+            }
+            if (best <= 8) { ar = 236; ag = 174; ab = 86; return; }
+            ar = sumR / sumW; ag = sumG / sumW; ab = sumB / sumW;
+            double avg = (ar + ag + ab) / 3.0;
+            ar = Math.Max(0, Math.Min(255, avg + (ar - avg) * 1.30));
+            ag = Math.Max(0, Math.Min(255, avg + (ag - avg) * 1.30));
+            ab = Math.Max(0, Math.Min(255, avg + (ab - avg) * 1.30));
+        }
+
+        // Палитра для стиля "кассета": фиксированные цвета корпуса/этикетки/ленты + адаптивные цвета обложки.
+        public static SixelPalette BuildSixelCassettePalette(PixelArt art) {
+            int n = art.R.Length;
+            int[] hist = new int[32768];
+            for (int i = 0; i < n; i += 2) {
+                int bi = ((art.R[i] >> 3) << 10) | ((art.G[i] >> 3) << 5) | (art.B[i] >> 3);
+                hist[bi] += 2;
+            }
+            double accR, accG, accB;
+            ComputeAccent(art, out accR, out accG, out accB);
+            List<byte[]> fixedColors = new List<byte[]>();
+            int[,] ui = new int[,] {
+                {26,29,36}, {38,43,54}, {52,58,72}, {72,80,98}, {104,114,134}, {158,168,188}, {16,18,24},
+                {246,241,229}, {230,223,207}, {172,164,146}, {120,112,98},
+                {9,11,16}, {20,23,30}, {46,52,66}, {112,122,142},
+                {40,29,20}, {64,46,31}, {96,71,49},
+                {240,237,230}, {206,202,192}, {158,154,145}, {18,20,26}, {48,52,64},
+                {186,194,210}, {86,92,106}, {14,16,22}
+            };
+            for (int i = 0; i < ui.GetLength(0); i++) {
+                fixedColors.Add(new byte[] { (byte)ui[i, 0], (byte)ui[i, 1], (byte)ui[i, 2] });
+            }
+            fixedColors.Add(new byte[] { ToByte(accR), ToByte(accG), ToByte(accB) });
+            fixedColors.Add(new byte[] { ToByte(accR * 0.55), ToByte(accG * 0.55), ToByte(accB * 0.55) });
+            return BuildSixelPaletteFromHist(hist, 255 - fixedColors.Count, fixedColors);
+        }
+
         private static int SixelMap(SixelPalette pal, double r, double g, double b) {
             int ir = (int)Math.Round(r), ig = (int)Math.Round(g), ib = (int)Math.Round(b);
             if (ir < 0) ir = 0; if (ir > 255) ir = 255;
@@ -6604,10 +6665,13 @@ namespace PsRadio {
             else { for (int i = 0; i < run; i++) sb.Append(ch); }
         }
 
-        private static string EncodeSixel(SixelPalette pal, int IW, int IH, double[] cr, double[] cg, double[] cb, bool[] op) {
-            short[] idx = new short[IW * IH];
-            for (int i = 0; i < idx.Length; i++) idx[i] = op[i] ? (short)SixelMap(pal, cr[i], cg[i], cb[i]) : (short)-1;
+        private static string EncodeSixel(SixelPalette pal, int IW, int IH, double[] cr, double[] cg, double[] cb, bool[] op, int bgR, int bgG, int bgB) {
+            // Кадр непрозрачный на весь прямоугольник: прозрачные пиксели заливаются цветом фона терминала (регистр pc).
+            // Так новый Sixel-кадр полностью заменяет старый в тех же знакоместах - без очистки и мерцания.
             int pc = pal.Count;
+            if (pc > 255) pc = 255;
+            short[] idx = new short[IW * IH];
+            for (int i = 0; i < idx.Length; i++) idx[i] = op[i] ? (short)SixelMap(pal, cr[i], cg[i], cb[i]) : (short)pc;
             StringBuilder sb = new StringBuilder(IW * IH / 3 + 4096);
             sb.Append(ESC).Append("P0;1;0q\"1;1;").Append(IW).Append(';').Append(IH);
             for (int k = 0; k < pc; k++) {
@@ -6616,10 +6680,15 @@ namespace PsRadio {
                 sb.Append((int)Math.Round(pal.G[k] * 100.0 / 255.0)).Append(';');
                 sb.Append((int)Math.Round(pal.B[k] * 100.0 / 255.0));
             }
-            byte[][] masks = new byte[pc][];
-            for (int k = 0; k < pc; k++) masks[k] = new byte[IW];
-            int[] present = new int[pc];
-            int[] stamp = new int[pc];
+            bgR = clampInt(bgR, 0, 255); bgG = clampInt(bgG, 0, 255); bgB = clampInt(bgB, 0, 255);
+            sb.Append('#').Append(pc).Append(";2;");
+            sb.Append((int)Math.Round(bgR * 100.0 / 255.0)).Append(';');
+            sb.Append((int)Math.Round(bgG * 100.0 / 255.0)).Append(';');
+            sb.Append((int)Math.Round(bgB * 100.0 / 255.0));
+            byte[][] masks = new byte[pc + 1][];
+            for (int k = 0; k <= pc; k++) masks[k] = new byte[IW];
+            int[] present = new int[pc + 1];
+            int[] stamp = new int[pc + 1];
             int bandNo = 0;
             for (int y0 = 0; y0 < IH; y0 += 6) {
                 bandNo++;
@@ -6629,7 +6698,6 @@ namespace PsRadio {
                     int ro = (y0 + y) * IW;
                     for (int x = 0; x < IW; x++) {
                         short k = idx[ro + x];
-                        if (k < 0) continue;
                         if (stamp[k] != bandNo) { stamp[k] = bandNo; present[np++] = k; Array.Clear(masks[k], 0, IW); }
                         masks[k][x] |= (byte)(1 << y);
                     }
@@ -6656,7 +6724,7 @@ namespace PsRadio {
         }
 
         // Стиль "арт": квадратная HD-обложка (полноцветная текстура 1024x1024), вписанная в область.
-        public static string RenderArtSixel(SixelPalette pal, PixelArt art, int IW, int IH) {
+        public static string RenderArtSixel(SixelPalette pal, PixelArt art, int IW, int IH, int bgR, int bgG, int bgB) {
             if (IW < 8 || IH < 8) return null;
             int n = IW * IH;
             double[] cr = new double[n], cg = new double[n], cb = new double[n];
@@ -6681,11 +6749,11 @@ namespace PsRadio {
                 }
             }
             UnsharpOutputDouble(cr, cg, cb, op, IW, IH, 0.35);
-            return EncodeSixel(pal, IW, IH, cr, cg, cb, op);
+            return EncodeSixel(pal, IW, IH, cr, cg, cb, op, bgR, bgG, bgB);
         }
 
-        // 3D-обложка в HD-арте: вращающаяся карточка с настоящей текстурой (без символьной сетки), фон прозрачный.
-        public static string RenderSlabSixel(SixelPalette pal, PixelArt art, int angleStep, int steps, int IW, int IH) {
+        // 3D-обложка в HD-арте: вращающаяся карточка с настоящей текстурой (без символьной сетки), фон - цвет терминала.
+        public static string RenderSlabSixel(SixelPalette pal, PixelArt art, int angleStep, int steps, int IW, int IH, int bgR, int bgG, int bgB) {
             if (IW < 8 || IH < 8) return null;
             if (steps < 4) steps = 48;
             int n = IW * IH;
@@ -6739,13 +6807,10 @@ namespace PsRadio {
                             r0 = br0 * shade; g0 = bg0 * shade; b0 = bb0 * shade;
                         } else {
                             double sh2 = shade * 0.90;
-                            r0 = br0 * sh2 * 0.46; g0 = bg0 * sh2 * 0.50; b0 = bb0 * sh2 * 0.68;
+                            r0 = br0 * sh2 * 0.58; g0 = bg0 * sh2 * 0.62; b0 = bb0 * sh2 * 0.78;
                             double ux = ((rel - face0) / fw) * Wf, uy = vv * Hf;
                             double ed = Math.Min(Math.Min(ux, Wf - ux), Math.Min(uy, Hf - uy));
-                            double er, eg, eb;
-                            if (SampleBackEmblem(ux, uy, Wf, Hf, out er, out eg, out eb)) {
-                                r0 = er * shade; g0 = eg * shade; b0 = eb * shade;
-                            } else if (ed < 1.4) {
+                            if (ed < 1.4) {
                                 r0 = 124 * shade; g0 = 120 * shade; b0 = 186 * shade;
                             }
                         }
@@ -6765,7 +6830,238 @@ namespace PsRadio {
                 }
             }
             UnsharpOutputDouble(cr, cg, cb, op, IW, IH, 0.45);
-            return EncodeSixel(pal, IW, IH, cr, cg, cb, op);
+            return EncodeSixel(pal, IW, IH, cr, cg, cb, op, bgR, bgG, bgB);
+        }
+
+        private static double Clamp01(double v) { if (v < 0) return 0; if (v > 1) return 1; return v; }
+        private static double RoundRectSdf(double px, double py, double cx, double cy, double hw, double hh, double r) {
+            double dx = Math.Abs(px - cx) - (hw - r);
+            double dy = Math.Abs(py - cy) - (hh - r);
+            double ax = Math.Max(dx, 0.0), ay = Math.Max(dy, 0.0);
+            return Math.Sqrt(ax * ax + ay * ay) + Math.Min(Math.Max(dx, dy), 0.0) - r;
+        }
+        private static void OverPixel(ref double r, ref double g, ref double b, ref double a, double sr, double sg, double sb, double sa) {
+            if (sa <= 0.0001) return;
+            if (sa > 1.0) sa = 1.0;
+            if (a <= 0.0001) { r = sr; g = sg; b = sb; a = sa; return; }
+            double na = sa + a * (1.0 - sa);
+            r = (sr * sa + r * a * (1.0 - sa)) / na;
+            g = (sg * sa + g * a * (1.0 - sa)) / na;
+            b = (sb * sa + b * a * (1.0 - sa)) / na;
+            a = na;
+        }
+
+        // Рисование ретро-кассеты: корпус с фаской и винтами, бумажная этикетка с квадратной обложкой,
+        // окно с двумя вращающимися бобинами и лентой. Используется и для Sixel (HD), и для запасных символьных режимов.
+        private static void RenderCassetteToBuffer(PixelArt art, int IW, int IH, int tick, int steps, double[] cr, double[] cg, double[] cb, bool[] op) {
+            double pad = 0.035;
+            double sw = Math.Min(IW * (1.0 - 2.0 * pad), IH * (1.0 - 2.0 * pad) * 1.60);
+            double sh = sw / 1.60;
+            if (sh > IH * (1.0 - 2.0 * pad)) { sh = IH * (1.0 - 2.0 * pad); sw = sh * 1.60; }
+            double cx = IW / 2.0, cy = IH / 2.0;
+            double x0 = cx - sw / 2.0, y0 = cy - sh / 2.0;
+            double shellR = sh * 0.055;
+            double labW = sw * 0.86, labH = sh * 0.56, labCy = y0 + sh * 0.365, labR = sh * 0.045;
+            double artSide = labH - sh * 0.06;
+            double winHw = sw * 0.335, winHh = sh * 0.115, winCy = y0 + sh * 0.80, winR = sh * 0.065;
+            double reelR = winHh * 0.80;
+            double reelDx = sw * 0.165;
+            double accR, accG, accB;
+            ComputeAccent(art, out accR, out accG, out accB);
+            int stp = Math.Max(1, steps);
+            int tk = ((tick % stp) + stp) % stp;
+            double theta = tk * (2.0 * Math.PI / stp);
+            int aw = art.Width, ah = art.Height;
+            int ix0 = Math.Max(0, (int)Math.Floor(x0) - 1), ix1 = Math.Min(IW - 1, (int)Math.Ceiling(x0 + sw) + 1);
+            int iy0 = Math.Max(0, (int)Math.Floor(y0) - 1), iy1 = Math.Min(IH - 1, (int)Math.Ceiling(y0 + sh) + 1);
+            double invSh = 1.0 / sh;
+            for (int y = iy0; y <= iy1; y++) {
+                double py = y + 0.5;
+                for (int x = ix0; x <= ix1; x++) {
+                    double px = x + 0.5;
+                    double sdf = RoundRectSdf(px, py, cx, cy, sw / 2.0, sh / 2.0, shellR);
+                    double cov = Clamp01(0.5 - sdf);
+                    if (cov <= 0.0) continue;
+                    double ar = 0, ag = 0, ab = 0, aa = 0;
+                    double v = (py - y0) * invSh;
+                    // 1. Корпус: тёмный графит с вертикальным градиентом, фаска и блик по краю
+                    double tv = Clamp01(v);
+                    double sr = 58 - 26 * tv, sg = 64 - 28 * tv, sb = 80 - 34 * tv;
+                    double e = -sdf;
+                    if (e < 1.6) {
+                        double k = (1.0 - e / 1.6) * 0.78;
+                        sr += (170 - sr) * k; sg += (180 - sg) * k; sb += (200 - sb) * k;
+                    } else if (e < 4.2) {
+                        double k = (1.0 - (e - 1.6) / 2.6) * 0.40;
+                        sr *= 1.0 - k; sg *= 1.0 - k; sb *= 1.0 - k;
+                    }
+                    OverPixel(ref ar, ref ag, ref ab, ref aa, sr, sg, sb, cov);
+                    // 2. Винты в углах
+                    for (int si = 0; si < 4; si++) {
+                        double scx = x0 + sw * ((si % 2 == 0) ? 0.042 : 0.958);
+                        double scy = y0 + sh * ((si < 2) ? 0.062 : 0.938);
+                        double srad = sh * 0.023;
+                        double dx = px - scx, dy = py - scy;
+                        double ds = Math.Sqrt(dx * dx + dy * dy);
+                        if (ds < srad + 0.5) {
+                            double scov = Clamp01(srad + 0.5 - ds) * cov;
+                            double cr2 = 168, cg2 = 176, cb2 = 192;
+                            if (ds > srad * 0.70) { cr2 = 92; cg2 = 98; cb2 = 114; }
+                            if (Math.Abs(dx) < srad * 0.17 || Math.Abs(dy) < srad * 0.17) { cr2 = 44; cg2 = 48; cb2 = 60; }
+                            OverPixel(ref ar, ref ag, ref ab, ref aa, cr2, cg2, cb2, scov);
+                        }
+                    }
+                    // 3. Бумажная этикетка
+                    double lsdf = RoundRectSdf(px, py, cx, labCy, labW / 2.0, labH / 2.0, labR);
+                    if (lsdf < 1.0) {
+                        double lcov = Clamp01(0.5 - lsdf) * cov;
+                        if (lcov > 0) {
+                            double lv = (py - (labCy - labH / 2.0)) / labH;
+                            double lu = (px - (cx - labW / 2.0)) / labW;
+                            double pt = Clamp01(lv);
+                            double lr = 246 - 16 * pt, lg = 241 - 18 * pt, lb = 229 - 22 * pt;
+                            double le = -lsdf;
+                            if (le < 2.0) {
+                                double k = (1.0 - le / 2.0) * 0.42;
+                                lr += (160 - lr) * k; lg += (150 - lg) * k; lb += (130 - lb) * k;
+                            }
+                            bool isAccent = false;
+                            if (lu > 0.045 && lu < 0.075 && lv > 0.16 && lv < 0.84) isAccent = true;
+                            if (lu > 0.925 && lu < 0.955 && lv > 0.16 && lv < 0.84) isAccent = true;
+                            if (isAccent) { lr = accR; lg = accG; lb = accB; }
+                            if (!isAccent && lu > 0.315 && lu < 0.685) {
+                                // место под обложку - без линий
+                            } else {
+                                for (int li = 0; li < 4; li++) {
+                                    double lineV = 0.22 + li * 0.16;
+                                    double lineEnd = (li % 2 == 0) ? 0.285 : 0.255;
+                                    if (Math.Abs(lv - lineV) < 0.022) {
+                                        if ((lu > 0.105 && lu < lineEnd) || (lu > 1.0 - lineEnd && lu < 0.895)) { lr = 126; lg = 118; lb = 103; break; }
+                                    }
+                                }
+                            }
+                            OverPixel(ref ar, ref ag, ref ab, ref aa, lr, lg, lb, lcov);
+                        }
+                    }
+                    // 4. Квадратная обложка на этикетке (полная, без обрезки, с лёгкой рамкой)
+                    double ax0 = cx - artSide / 2.0, ay0 = labCy - artSide / 2.0;
+                    double asdf = RoundRectSdf(px, py, cx, labCy, artSide / 2.0, artSide / 2.0, sh * 0.024);
+                    if (asdf < 1.5) {
+                        double acov = Clamp01(0.5 - asdf) * cov;
+                        if (acov > 0) {
+                            double au = (px - ax0) / artSide, av = (py - ay0) / artSide;
+                            if (au < 0) au = 0; if (au > 1) au = 1;
+                            if (av < 0) av = 0; if (av > 1) av = 1;
+                            double scale = aw / artSide;
+                            double sxf = au * aw, syf = av * ah;
+                            double half = Math.Max(0.5, scale * 0.5);
+                            int sx0 = clampInt((int)Math.Floor(sxf - half), 0, aw - 1);
+                            int sx1 = clampInt((int)Math.Ceiling(sxf + half), sx0 + 1, aw);
+                            int sy0 = clampInt((int)Math.Floor(syf - half), 0, ah - 1);
+                            int sy1 = clampInt((int)Math.Ceiling(syf + half), sy0 + 1, ah);
+                            int srS = 0, sgS = 0, sbS = 0, cntS = 0;
+                            for (int yy = sy0; yy < sy1; yy++) {
+                                int rr = yy * aw;
+                                for (int xx = sx0; xx < sx1; xx++) { int ai = rr + xx; srS += art.R[ai]; sgS += art.G[ai]; sbS += art.B[ai]; cntS++; }
+                            }
+                            double artR = (double)srS / cntS, artG = (double)sgS / cntS, artB = (double)sbS / cntS;
+                            if (-asdf < 1.2) { artR *= 0.86; artG *= 0.86; artB *= 0.86; }
+                            OverPixel(ref ar, ref ag, ref ab, ref aa, artR, artG, artB, acov);
+                        }
+                    }
+                    // 5. Окно с лентой и вращающимися бобинами
+                    double wsdf = RoundRectSdf(px, py, cx, winCy, winHw, winHh, winR);
+                    if (wsdf < 1.0) {
+                        double wcov = Clamp01(0.5 - wsdf) * cov;
+                        if (wcov > 0) {
+                            double wt = Clamp01((py - (winCy - winHh)) / (2.0 * winHh));
+                            double wr = 18 - 6 * wt, wg = 21 - 7 * wt, wb = 28 - 8 * wt;
+                            double lx = cx - reelDx, rx = cx + reelDx, ry = winCy;
+                            // лента между бобинами (нижняя ветвь)
+                            double bandY = ry + reelR * 0.58;
+                            if (Math.Abs(py - bandY) < reelR * 0.13 && px > lx && px < rx) { wr = 74; wg = 53; wb = 35; }
+                            for (int side = -1; side <= 1; side += 2) {
+                                double rcx = cx + side * reelDx;
+                                double dx = px - rcx, dy = py - ry;
+                                double d = Math.Sqrt(dx * dx + dy * dy);
+                                if (d < reelR) {
+                                    double tr = 72, tg = 52, tb = 34;
+                                    double ring = 0.5 + 0.5 * Math.Sin(d / Math.Max(0.5, reelR) * 34.0);
+                                    tr += ring * 16 - 5; tg += ring * 12 - 4; tb += ring * 8 - 2;
+                                    if (d > reelR * 0.92) { tr = 46; tg = 33; tb = 22; }
+                                    wr = tr; wg = tg; wb = tb;
+                                    double rh = reelR * 0.50;
+                                    if (d < rh) {
+                                        double hr = 240, hg = 237, hb = 230;
+                                        if (d > rh * 0.85) { hr = 176; hg = 172; hb = 163; }
+                                        if (d < rh * 0.29) { hr = 16; hg = 18; hb = 24; }
+                                        else {
+                                            double ang = Math.Atan2(dy, dx) - theta;
+                                            double sector = Math.Sin(ang * 6.0);
+                                            if (d > rh * 0.44 && d < rh * 0.78 && sector > 0.30) { hr = 48; hg = 52; hb = 64; }
+                                        }
+                                        wr = hr; wg = hg; wb = hb;
+                                    }
+                                }
+                            }
+                            // блик стекла
+                            double diag = (px - cx) * 0.45 + (py - winCy) + sw * 0.03;
+                            if (diag > -winHh * 0.62 && diag < -winHh * 0.28) {
+                                double k = 0.12;
+                                wr += (255 - wr) * k; wg += (255 - wg) * k; wb += (255 - wb) * k;
+                            }
+                            double we = -wsdf;
+                            if (we < 1.8) {
+                                double k = (1.0 - we / 1.8) * 0.78;
+                                wr += (118 - wr) * k; wg += (128 - wg) * k; wb += (148 - wb) * k;
+                            }
+                            OverPixel(ref ar, ref ag, ref ab, ref aa, wr, wg, wb, wcov);
+                        }
+                    }
+                    // 6. Нижний паз корпуса
+                    double bsdf = RoundRectSdf(px, py, cx, y0 + sh * 0.958, sw * 0.11, sh * 0.020, sh * 0.018);
+                    if (bsdf < 1.0) {
+                        double bcov = Clamp01(0.5 - bsdf) * cov;
+                        if (bcov > 0) OverPixel(ref ar, ref ag, ref ab, ref aa, 18, 20, 27, bcov);
+                    }
+                    if (aa > 0.25) {
+                        int o = y * IW + x;
+                        cr[o] = ar; cg[o] = ag; cb[o] = ab; op[o] = true;
+                    }
+                }
+            }
+        }
+
+        public static string RenderCassetteSixel(SixelPalette pal, PixelArt art, int tick, int steps, int IW, int IH, int bgR, int bgG, int bgB) {
+            if (IW < 8 || IH < 8) return null;
+            int n = IW * IH;
+            double[] cr = new double[n], cg = new double[n], cb = new double[n];
+            bool[] op = new bool[n];
+            RenderCassetteToBuffer(art, IW, IH, tick, steps, cr, cg, cb, op);
+            return EncodeSixel(pal, IW, IH, cr, cg, cb, op, bgR, bgG, bgB);
+        }
+
+        public static string[] RenderCassetteRows(PixelArt art, int W, int H, int tick, int steps, int mode) {
+            if (steps < 4) steps = 24;
+            if (mode == 3) {
+                int IW = W * 2, IH = H * 4;
+                double[] cr = new double[IW * IH], cg = new double[IW * IH], cb = new double[IW * IH];
+                bool[] op = new bool[IW * IH];
+                RenderCassetteToBuffer(art, IW, IH, tick, steps, cr, cg, cb, op);
+                return RowsFromBraille(cr, cg, cb, op, W, H);
+            } else if (mode == 2) {
+                int IW = W * 2, IH = H * 2;
+                double[] cr = new double[IW * IH], cg = new double[IW * IH], cb = new double[IW * IH];
+                bool[] op = new bool[IW * IH];
+                RenderCassetteToBuffer(art, IW, IH, tick, steps, cr, cg, cb, op);
+                return RowsFromQuadrants(cr, cg, cb, op, W, H);
+            } else {
+                int IW = W, IH = H * 2;
+                double[] cr = new double[IW * IH], cg = new double[IW * IH], cb = new double[IW * IH];
+                bool[] op = new bool[IW * IH];
+                RenderCassetteToBuffer(art, IW, IH, tick, steps, cr, cg, cb, op);
+                return RowsFromSlab(cr, cg, cb, op, W, H);
+            }
         }
     }
 }
@@ -7317,7 +7613,7 @@ function Get-CoverTexture {
     if (-not $script:CoverPixelCache) { $script:CoverPixelCache = @{} }
     $pk = "$KeyBase|$Kind|hq2"
     if ($script:CoverPixelCache.ContainsKey($pk)) { return $script:CoverPixelCache[$pk] }
-    if ($Kind -eq '3d' -or $Kind -eq 'art' -or $Kind -eq 'pixel') { $art = [PsRadio.CoverRenderer]::MakeCoverArt($Bmp, 1024, 1024) }
+    if ($Kind -eq '3d' -or $Kind -eq 'art' -or $Kind -eq 'cassette' -or $Kind -eq 'pixel') { $art = [PsRadio.CoverRenderer]::MakeCoverArt($Bmp, 1024, 1024) }
     elseif ($Kind -eq 'ascii') { $art = [PsRadio.CoverRenderer]::MakePixelArt($Bmp, 160, 64) }
     else { $art = [PsRadio.CoverRenderer]::MakeCoverArt($Bmp, 1024, 1024) }
     if ($script:CoverPixelCache.Count -gt 8) { $script:CoverPixelCache = @{} }
@@ -7344,6 +7640,16 @@ function Render-CoverPixelRows {
     if ($mode -eq 'braille') { $rows = [PsRadio.CoverRenderer]::RenderPixelBraille($Art, $W, $H) }
     elseif ($mode -eq 'quad') { $rows = [PsRadio.CoverRenderer]::RenderPixelQuad($Art, $W, $H) }
     else { $rows = [PsRadio.CoverRenderer]::RenderPixel($Art, $W, $H) }
+    return ,$rows
+}
+
+function Render-CoverCassetteRows {
+    # Стиль "кассета" (запасной режим без Sixel): кассета с обложкой на этикетке и вращающимися бобинами.
+    param($Art, [int]$W, [int]$H, [int]$Tick = 0)
+    $mode = Get-CoverGlyphMode
+    if ($mode -eq 'braille') { $rows = [PsRadio.CoverRenderer]::RenderCassetteRows($Art, $W, $H, $Tick, 24, 3) }
+    elseif ($mode -eq 'quad') { $rows = [PsRadio.CoverRenderer]::RenderCassetteRows($Art, $W, $H, $Tick, 24, 2) }
+    else { $rows = [PsRadio.CoverRenderer]::RenderCassetteRows($Art, $W, $H, $Tick, 24, 1) }
     return ,$rows
 }
 
@@ -7421,10 +7727,12 @@ function Initialize-SixelArt {
         try { if ($env:WT_SESSION) { $inWt = $true } } catch { }
         if (-not $inWt -and $want -ne '1') { return }
         $esc = [string][char]27
-        try { [Console]::Write($esc + '[c' + $esc + '[18t' + $esc + '[14t') } catch { return }
+        # DA1 ([c) - проверка Sixel (атрибут 4), CSI 18t/14t - размер знакомест, OSC 11 - цвет фона терминала.
+        try { [Console]::Write($esc + '[c' + $esc + '[18t' + $esc + '[14t' + $esc + ']11;?' + $esc + '\') } catch { return }
         $sb = New-Object System.Text.StringBuilder
         $deadline = [DateTime]::UtcNow.AddMilliseconds(600)
-        $rows = 0; $cols = 0; $pxW = 0; $pxH = 0; $sixelDa = $false
+        $rows = 0; $cols = 0; $pxW = 0; $pxH = 0; $sixelDa = $false; $bgOk = $false
+        $bgR = 12; $bgG = 12; $bgB = 12
         while ([DateTime]::UtcNow -lt $deadline) {
             while ([Console]::KeyAvailable) {
                 $k = [Console]::ReadKey($true)
@@ -7437,7 +7745,18 @@ function Initialize-SixelArt {
             }
             if ($s -match '\x1b\[8;(\d+);(\d+)t') { $rows = [int]$Matches[1]; $cols = [int]$Matches[2] }
             if ($s -match '\x1b\[4;(\d+);(\d+)t') { $pxH = [int]$Matches[1]; $pxW = [int]$Matches[2] }
-            if ($sixelDa -and $rows -gt 0 -and $cols -gt 0 -and $pxW -gt 0 -and $pxH -gt 0) { break }
+            if ($s -match '\x1b\]11;rgb:([0-9a-fA-F]{1,4})/([0-9a-fA-F]{1,4})/([0-9a-fA-F]{1,4})') {
+                $parts = @($Matches[1], $Matches[2], $Matches[3])
+                $vals = @()
+                foreach ($hp in $parts) {
+                    $hv = [Convert]::ToInt32($hp, 16)
+                    $mx = [Math]::Pow(16, $hp.Length) - 1
+                    $vals += [int][Math]::Round($hv * 255.0 / $mx)
+                }
+                $bgR = $vals[0]; $bgG = $vals[1]; $bgB = $vals[2]
+                $bgOk = $true
+            }
+            if ($sixelDa -and $rows -gt 0 -and $cols -gt 0 -and $pxW -gt 0 -and $pxH -gt 0 -and $bgOk) { break }
             Start-Sleep -Milliseconds 15
         }
         if ($sixelDa -and $rows -gt 0 -and $cols -gt 0 -and $pxW -gt 0 -and $pxH -gt 0) {
@@ -7446,6 +7765,9 @@ function Initialize-SixelArt {
             if ($cw -ge 4.0 -and $cw -le 40.0 -and $ch -ge 8.0 -and $ch -le 80.0) {
                 $script:CellW = $cw
                 $script:CellH = $ch
+                $script:BgR = $bgR
+                $script:BgG = $bgG
+                $script:BgB = $bgB
                 $script:SixelReady = $true
             }
         }
@@ -7453,7 +7775,7 @@ function Initialize-SixelArt {
 }
 
 function Get-CoverHdFrame {
-    # HD-арт (Sixel) для стилей "3D-обложка" и "арт": настоящая пиксельная картинка без символьной сетки.
+    # HD-арт (Sixel) для стилей "3D-обложка", "арт" и "кассета": настоящая пиксельная картинка без символьной сетки.
     # Возвращает строку с DCS-последовательностью Sixel (или $null, если HD-арт недоступен / стиль ASCII).
     param([int]$W, [int]$H, [string]$ForceStyle = '')
     if (-not $script:SixelReady -or -not $script:VtImages) { return $null }
@@ -7461,14 +7783,15 @@ function Get-CoverHdFrame {
     $style = [string]$script:CoverStyle
     if ($ForceStyle) { $style = [string]$ForceStyle }
     if ($style -eq 'pixel') { $style = 'art' }
-    if ($style -ne '3d' -and $style -ne 'art') { return $null }
-    $angle = 0
-    if ($style -eq '3d' -and ($script:State -eq 'playing' -or $script:State -eq 'paused') -and ($script:CurrentSource -eq 'music' -or $script:CurrentSource -eq 'vk' -or $script:CurrentSource -eq 'yandex')) {
+    if ($style -ne '3d' -and $style -ne 'art' -and $style -ne 'cassette') { return $null }
+    $frame = 0
+    if (($style -eq '3d' -or $style -eq 'cassette') -and ($script:State -eq 'playing' -or $script:State -eq 'paused') -and ($script:CurrentSource -eq 'music' -or $script:CurrentSource -eq 'vk' -or $script:CurrentSource -eq 'yandex')) {
         try {
             $pos = [double]$script:Wmp.controls.currentPosition
-            $angle = [int][Math]::Floor($pos * 6.0) % 48
-            if ($angle -lt 0) { $angle = 0 }
-        } catch { $angle = 0 }
+            if ($style -eq '3d') { $frame = [int][Math]::Floor($pos * 6.0) % 48 }
+            else { $frame = [int][Math]::Floor($pos * 6.0) % 24 }
+            if ($frame -lt 0) { $frame = 0 }
+        } catch { $frame = 0 }
     }
     $info = $null
     try { $info = Get-CoverArtwork -Style $style } catch { $info = $null }
@@ -7476,23 +7799,30 @@ function Get-CoverHdFrame {
     $iw = [int][Math]::Round($W * $script:CellW)
     $ih = [int][Math]::Round($H * $script:CellH)
     if ($iw -lt 16 -or $ih -lt 16 -or $iw -gt 2000 -or $ih -gt 1400) { return $null }
-    $ck = "$($info.KeyBase)|$style|$W|$H|$iw|$ih|$angle"
+    $ck = "$($info.KeyBase)|$style|$W|$H|$iw|$ih|$frame"
     if (-not $script:CoverSixelCache) { $script:CoverSixelCache = @{} }
     if ($script:CoverSixelCache.ContainsKey($ck)) { return $script:CoverSixelCache[$ck] }
     if (-not $script:CoverSixelPaletteCache) { $script:CoverSixelPaletteCache = @{} }
-    $pk = "$($info.KeyBase)|$($info.Kind)|hq2"
+    $pcKind = 'std'
+    if ($style -eq 'cassette') { $pcKind = 'cass' }
+    $pk = "$($info.KeyBase)|$($info.Kind)|hq2|$pcKind"
     $pal = $null
     if ($script:CoverSixelPaletteCache.ContainsKey($pk)) { $pal = $script:CoverSixelPaletteCache[$pk] }
     if ($null -eq $pal) {
-        try { $pal = [PsRadio.CoverRenderer]::BuildSixelPalette($info.Art) } catch { $pal = $null }
+        try {
+            if ($style -eq 'cassette') { $pal = [PsRadio.CoverRenderer]::BuildSixelCassettePalette($info.Art) }
+            else { $pal = [PsRadio.CoverRenderer]::BuildSixelPalette($info.Art) }
+        } catch { $pal = $null }
         if ($null -eq $pal) { return $null }
         if ($script:CoverSixelPaletteCache.Count -gt 24) { $script:CoverSixelPaletteCache = @{} }
         $script:CoverSixelPaletteCache[$pk] = $pal
     }
     $dcs = $null
+    $br = [int]$script:BgR; $bg = [int]$script:BgG; $bb = [int]$script:BgB
     try {
-        if ($style -eq '3d') { $dcs = [PsRadio.CoverRenderer]::RenderSlabSixel($pal, $info.Art, $angle, 48, $iw, $ih) }
-        else { $dcs = [PsRadio.CoverRenderer]::RenderArtSixel($pal, $info.Art, $iw, $ih) }
+        if ($style -eq '3d') { $dcs = [PsRadio.CoverRenderer]::RenderSlabSixel($pal, $info.Art, $frame, 48, $iw, $ih, $br, $bg, $bb) }
+        elseif ($style -eq 'cassette') { $dcs = [PsRadio.CoverRenderer]::RenderCassetteSixel($pal, $info.Art, $frame, 24, $iw, $ih, $br, $bg, $bb) }
+        else { $dcs = [PsRadio.CoverRenderer]::RenderArtSixel($pal, $info.Art, $iw, $ih, $br, $bg, $bb) }
     } catch { $dcs = $null }
     if (-not $dcs) { return $null }
     if ($script:CoverSixelCache.Count -gt 8) { $script:CoverSixelCache = @{} }
@@ -7500,17 +7830,45 @@ function Get-CoverHdFrame {
     return $dcs
 }
 
+function Show-CoverHdFrame {
+    # Рисует HD-кадр Sixel. Кадры непрозрачные (фон = цвет терминала), поэтому в том же прямоугольнике
+    # новый кадр полностью заменяет старый без очистки - нет мерцания при вращении.
+    param([int]$Top, [int]$Col, [int]$ClearX, [int]$ClearW, [int]$H, [string]$Dcs)
+    $key = "$Top,$Col,$ClearX,$ClearW,$H"
+    try {
+        if ($script:CoverSixelRect -ne $key) {
+            $old = $script:CoverSixelRectInfo
+            if ($null -ne $old) {
+                $oldBlank = ' ' * [int]$old.ClearW
+                for ($i = 0; $i -lt [int]$old.H; $i++) {
+                    try { [Console]::SetCursorPosition([int]$old.ClearX, [int]$old.Top + $i); [Console]::Write($oldBlank) } catch { }
+                }
+            }
+            $blankRow = ' ' * $ClearW
+            for ($i = 0; $i -lt $H; $i++) {
+                try { [Console]::SetCursorPosition($ClearX, $Top + $i); [Console]::Write($blankRow) } catch { }
+            }
+        }
+        [Console]::SetCursorPosition($Col, $Top)
+        [Console]::Write($Dcs)
+        [Console]::ResetColor()
+        $script:CoverSixelRect = $key
+        $script:CoverSixelRectInfo = @{ Top = $Top; ClearX = $ClearX; ClearW = $ClearW; H = $H }
+    } catch { }
+}
+
 function Get-CoverDisplayRows {
     param([int]$W, [int]$H, [string]$ForceStyle = '')
     $style = [string]$script:CoverStyle
     if ($ForceStyle) { $style = [string]$ForceStyle }
     if ($style -eq 'pixel') { $style = 'art' }
-    if ($style -ne 'art' -and $style -ne 'ascii') { $style = '3d' }
+    if ($style -ne 'art' -and $style -ne 'ascii' -and $style -ne 'cassette') { $style = '3d' }
     $angle = 0
-    if ($style -eq '3d' -and ($script:State -eq 'playing' -or $script:State -eq 'paused') -and ($script:CurrentSource -eq 'music' -or $script:CurrentSource -eq 'vk' -or $script:CurrentSource -eq 'yandex')) {
+    if (($style -eq '3d' -or $style -eq 'cassette') -and ($script:State -eq 'playing' -or $script:State -eq 'paused') -and ($script:CurrentSource -eq 'music' -or $script:CurrentSource -eq 'vk' -or $script:CurrentSource -eq 'yandex')) {
         try {
             $pos = [double]$script:Wmp.controls.currentPosition
-            $angle = [int][Math]::Floor($pos * 6.0) % 48
+            if ($style -eq '3d') { $angle = [int][Math]::Floor($pos * 6.0) % 48 }
+            else { $angle = [int][Math]::Floor($pos * 6.0) % 24 }
             if ($angle -lt 0) { $angle = 0 }
         } catch { $angle = 0 }
     }
@@ -7530,6 +7888,7 @@ function Get-CoverDisplayRows {
     try {
         if ($style -eq 'art') { $rows = Render-CoverPixelRows -Art $art -W $W -H $H }
         elseif ($style -eq 'ascii') { $rows = Render-CoverAsciiRows -Art $art -W $W -H $H }
+        elseif ($style -eq 'cassette') { $rows = Render-CoverCassetteRows -Art $art -W $W -H $H -Tick $angle }
         else { $rows = Render-CoverSlabRows -Art $art -W $W -H $H -AngleStep $angle }
     } catch { $rows = $null }
     if ($null -eq $rows) { return $null }
@@ -7588,16 +7947,10 @@ function Draw-LeftPanel {
         }
     }
     if ($hdFrame) {
-        $blankRow = ' ' * $lw
-        for ($i = 0; $i -lt $ch; $i++) {
-            try { [Console]::SetCursorPosition($script:DrawX, 2 + $i); [Console]::Write($blankRow) } catch { }
-        }
-        try {
-            [Console]::SetCursorPosition($script:DrawX + $cxp, 2)
-            [Console]::Write($hdFrame)
-            [Console]::ResetColor()
-        } catch { }
+        Show-CoverHdFrame -Top 2 -Col ($script:DrawX + $cxp) -ClearX $script:DrawX -ClearW $lw -H $ch -Dcs $hdFrame
     } elseif ($ansiRows) {
+        $script:CoverSixelRect = ''
+        $script:CoverSixelRectInfo = $null
         $padL = ' ' * $cxp
         $padR = ' ' * ($lw - $cxp - $cw)
         for ($i = 0; $i -lt $ch; $i++) {
@@ -7609,6 +7962,8 @@ function Draw-LeftPanel {
         }
         try { [Console]::ResetColor() } catch { }
     } else {
+        $script:CoverSixelRect = ''
+        $script:CoverSixelRectInfo = $null
         # Текстовая заглушка (если терминал не поддерживает VT/картинки)
         $midRow = [int]($ch / 2)
         $dot = [string][char]0x00B7
@@ -7689,6 +8044,7 @@ function Draw-LeftPanel {
     $styleName = '3D-обложка'
     $csName = [string]$script:CoverStyle
     if ($csName -eq 'art' -or $csName -eq 'pixel') { $styleName = 'арт' }
+    elseif ($csName -eq 'cassette') { $styleName = 'кассета' }
     elseif ($csName -eq 'ascii') { $styleName = 'ASCII' }
     Write-Cell $styleRow (' обложка: ' + $styleName + ' (C)') 'DarkGray'
     for ($rr = $styleRow + 1; $rr -le $H - 5; $rr++) { Write-Cell $rr '' 'Gray' }
@@ -9143,6 +9499,8 @@ function Draw-LyricsScreen {
         for ($r = 0; $r -lt $h; $r++) {
             try { [Console]::SetCursorPosition(0, $r); [Console]::Write((' ' * $w)) } catch { }
         }
+        $script:CoverSixelRect = ''
+        $script:CoverSixelRectInfo = $null
         $script:LyricsRowsDrawn = @{}
         $script:LyricsNeedClear = $false
     }
@@ -9167,16 +9525,10 @@ function Draw-LyricsScreen {
     if ($hasCover) {
         $cxp = [int][Math]::Floor(($w - $lay.Cw) / 2)
         if ($hdFrame) {
-            $blankRow = ' ' * $w
-            for ($i = 0; $i -lt $lay.Ch; $i++) {
-                try { [Console]::SetCursorPosition(0, $lay.CoverTop + $i); [Console]::Write($blankRow) } catch { }
-            }
-            try {
-                [Console]::SetCursorPosition($cxp, $lay.CoverTop)
-                [Console]::Write($hdFrame)
-                [Console]::ResetColor()
-            } catch { }
+            Show-CoverHdFrame -Top $lay.CoverTop -Col $cxp -ClearX 0 -ClearW $w -H $lay.Ch -Dcs $hdFrame
         } else {
+            $script:CoverSixelRect = ''
+            $script:CoverSixelRectInfo = $null
             $padL = ' ' * $cxp
             $padR = ' ' * ($w - $cxp - $lay.Cw)
             for ($i = 0; $i -lt $lay.Ch; $i++) {
@@ -9191,6 +9543,8 @@ function Draw-LyricsScreen {
         Write-Cell ($lay.CoverTop + $lay.Ch) '' 'Gray'
         $lyrTop = $lay.LyrTop
     } else {
+        $script:CoverSixelRect = ''
+        $script:CoverSixelRectInfo = $null
         # Нет обложки: очищаем область обложки и показываем только текст.
         for ($r = 2; $r -lt $lay.LyrTop; $r++) { Write-Cell $r '' 'Gray' }
         $lyrTop = 3
@@ -9249,16 +9603,10 @@ function Draw-LyricsAnim {
             }
             $cxp = [int][Math]::Floor(($w - $lay.Cw) / 2)
             if ($hdFrame) {
-                $blankRow = ' ' * $w
-                for ($i = 0; $i -lt $lay.Ch; $i++) {
-                    try { [Console]::SetCursorPosition(0, $lay.CoverTop + $i); [Console]::Write($blankRow) } catch { }
-                }
-                try {
-                    [Console]::SetCursorPosition($cxp, $lay.CoverTop)
-                    [Console]::Write($hdFrame)
-                    [Console]::ResetColor()
-                } catch { }
+                Show-CoverHdFrame -Top $lay.CoverTop -Col $cxp -ClearX 0 -ClearW $w -H $lay.Ch -Dcs $hdFrame
             } elseif ($rows) {
+                $script:CoverSixelRect = ''
+                $script:CoverSixelRectInfo = $null
                 $padL = ' ' * $cxp
                 $padR = ' ' * ($w - $cxp - $lay.Cw)
                 for ($i = 0; $i -lt $lay.Ch; $i++) {
@@ -9266,6 +9614,9 @@ function Draw-LyricsAnim {
                     try { [Console]::SetCursorPosition(0, $lay.CoverTop + $i); [Console]::Write($padL + $rows[$i] + $padR) } catch { }
                 }
                 try { [Console]::ResetColor() } catch { }
+            } else {
+                $script:CoverSixelRect = ''
+                $script:CoverSixelRectInfo = $null
             }
             $script:LyricsLastCoverTick = $tickC
         }
@@ -9322,9 +9673,11 @@ function Get-SplitLayout {
 }
 
 function Get-CoverFrameSignature {
-    # Кадр вращения 3D-обложки: меняется 6 раз в секунду, пока трек играет (или на паузе).
+    # Кадр анимации обложки: 3D-обложка вращается 6 раз в секунду (48 кадров), у кассеты вращаются бобины (24 кадра).
     if (-not $script:VtImages) { return '' }
-    if ([string]$script:CoverStyle -ne '3d') { return '' }
+    $cs = [string]$script:CoverStyle
+    if ($cs -eq 'pixel') { $cs = 'art' }
+    if ($cs -ne '3d' -and $cs -ne 'cassette') { return '' }
     if ($script:State -ne 'playing' -and $script:State -ne 'paused') { return '' }
     try {
         $winW = [Console]::WindowWidth; $winH = [Console]::WindowHeight
@@ -9332,9 +9685,14 @@ function Get-CoverFrameSignature {
         if ($w -lt 84 -or $h -lt 20) { return '' }
         $pos = [double]$script:Wmp.controls.currentPosition
     } catch { return '' }
-    $tick = [int][Math]::Floor($pos * 6.0) % 48
+    if ($cs -eq '3d') {
+        $tick = [int][Math]::Floor($pos * 6.0) % 48
+        if ($tick -lt 0) { $tick = 0 }
+        return ('3d|' + $winW + 'x' + $winH + '|' + $tick)
+    }
+    $tick = [int][Math]::Floor($pos * 6.0) % 24
     if ($tick -lt 0) { $tick = 0 }
-    return ('3d|' + $winW + 'x' + $winH + '|' + $tick)
+    return ('cass|' + $winW + 'x' + $winH + '|' + $tick)
 }
 
 function Draw-CoverFrame {
@@ -9354,16 +9712,11 @@ function Draw-CoverFrame {
         $hdFrame = $null
         try { $hdFrame = Get-CoverHdFrame -W $cw -H $ch } catch { $hdFrame = $null }
         if ($hdFrame) {
-            $blankRow = ' ' * $lp
-            for ($i = 0; $i -lt $ch; $i++) {
-                [Console]::SetCursorPosition(0, 2 + $i)
-                [Console]::Write($blankRow)
-            }
-            [Console]::SetCursorPosition($cxp, 2)
-            [Console]::Write($hdFrame)
-            try { [Console]::ResetColor() } catch { }
+            Show-CoverHdFrame -Top 2 -Col $cxp -ClearX 0 -ClearW $lp -H $ch -Dcs $hdFrame
             return
         }
+        $script:CoverSixelRect = ''
+        $script:CoverSixelRectInfo = $null
         $rows = Get-CoverDisplayRows -W $cw -H $ch
         if ($null -eq $rows) { return }
         $padL = ' ' * $cxp
@@ -9387,6 +9740,8 @@ function Draw-Dashboard {
         $script:LastWinW = $winW
         $script:LastWinH = $winH
         try { [Console]::Clear() } catch { }
+        $script:CoverSixelRect = ''
+        $script:CoverSixelRectInfo = $null
     }
     $script:DrawX = 0
     $script:DrawW = $w
@@ -9637,6 +9992,11 @@ $script:CellW = 0.0
 $script:CellH = 0.0
 $script:CoverSixelCache = @{}
 $script:CoverSixelPaletteCache = @{}
+$script:BgR = 12
+$script:BgG = 12
+$script:BgB = 12
+$script:CoverSixelRect = ''
+$script:CoverSixelRectInfo = $null
 $script:CoverPlaceholderCache = @{}
 $script:CoverTagCache = @{}
 $script:CoverOnlineMem = @{}
