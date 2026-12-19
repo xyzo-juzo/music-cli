@@ -94,14 +94,17 @@
     одиночный левый щелчок по значку возвращает окно.
     Пока плеер запущен, работают глобальные горячие клавиши (даже когда окно свёрнуто в трей
     или не в фокусе): Alt+Space - пауза/продолжить, Alt+L - следующий трек, Alt+J - предыдущий,
-    Alt+Up / Alt+Down - громкость, Alt+M - без звука, Alt+S - стоп, Alt+G - заново,
+    Alt+Up / Alt+Down - громкость +/-1%, Alt+M - без звука, Alt+S - стоп, Alt+G - заново,
     Alt+T - показать окно, Alt+C - стиль обложки, Alt+W - волна.
-    Колесо мыши прокручивает список текущей вкладки (и окно плейлистов); с зажатым Alt колесо
-    меняет громкость (+/-5% за щелчок). Стрелки вверх/вниз по-прежнему меняют громкость,
-    стрелки влево/вправо - переключение треков.
-    Клавиша K открывает окно входа в аккаунт: Enter открывает браузер (Яндекс - ya.ru/device
-    с кодом, VK - страницу авторизации), Tab позволяет вставить токен вручную, Esc - отмена;
-    вход по коду Яндекса подтверждается автоматически.
+    Колесо мыши прокручивает список текущей вкладки (и окно плейлистов) ровно на один трек за
+    щелчок; с зажатым Alt колесо меняет громкость (+/-5% за щелчок). Стрелки вверх/вниз, +/-
+    и Alt+Up/Alt+Down меняют громкость по 1%; стрелки влево/вправо - переключение треков.
+    Полная справка по всем клавишам, сочетаниям и действиям - клавиша F1 или ? (в трее - меню
+    значка с подсказками горячих клавиш, включая "Заново" (Alt+G) и "Моя волна" (Alt+W)).
+    Клавиша K открывает окно входа в аккаунт: Enter открывает браузер (Яндекс - OAuth-ссылка
+    способа 2 для получения токена, VK - страницу авторизации), Tab позволяет вставить токен
+    вручную, Esc - отмена. На вкладке Яндекс Музыка при входе с токеном автоматически
+    показываются лайкнутые треки ("Мне нравится").
 
     Клавиша E переключает режим повтора: весь список -> один текущий трек -> повтор выключен.
     Клавиша Z включает/выключает перемешивание: следующие треки выбираются случайно, без
@@ -384,6 +387,7 @@ function Switch-Tab {
     }
     $script:RedrawRequested = $true
     if ($Name -eq 'vk') { Enter-VkTab }
+    elseif ($Name -eq 'yandex') { Enter-YandexTab }
 }
 
 function Get-ActiveCount {
@@ -560,7 +564,25 @@ function Initialize-VkReadme {
             'Что умеет вкладка VK Музыка:'
             '- W - "Моя волна" (рекомендации VK, а если недоступны - ваши треки вперемешку).'
             '- F (или /) - поиск по своему списку VK (фильтр по исполнителю/названию; пустой ввод - сброс).'
-            '- B - отдельное окно ваших плейлистов VK: стрелки - выбор, Enter - загрузить, F5 - обновить, Esc - закрыть.'
+            '- B - отдельное окно ваших плейлистов VK: стрелки/PgUp/PgDn/колесо - выбор, Enter - загрузить, F5 - обновить, Esc или B - закрыть.'
+            ''
+            'Клавиши и действия (буквы работают и в русской раскладке):'
+            '- Tab - сменить вкладку (Плейлист / VK Музыка / Яндекс Музыка).'
+            '- Enter или цифры + Enter - играть выбранный трек или трек по номеру (Backspace - стереть номер).'
+            '- <- / -> (или N / P) - предыдущий / следующий трек; Пробел - пауза/продолжить; S - стоп; R - заново.'
+            '- M - без звука; E - повтор (весь список -> один текущий трек -> выкл); Z - перемешивание.'
+            '- Громкость: Вверх/Вниз, +/-, Alt+Up/Alt+Down - по 1%; Alt+колесо мыши - по 5%.'
+            '- Колесо мыши - прокрутка списка текущей вкладки и окна плейлистов по одному пункту за щелчок.'
+            '- C - стиль обложки (3D-обложка -> арт -> ASCII); L - текст песни (L или Esc - выход).'
+            '- F5 - обновить список/плейлист; T - свернуть в трей/показать окно; Q или Ctrl+C - выход;'
+            '  Esc - стоп (если играет) или выход (если остановлено); F1 или ? - полная справка.'
+            '- Окно входа K: Enter - открыть браузер, Tab - вставить токен, Esc - отмена.'
+            ''
+            'Меню значка в трее (правый клик; левый или двойной клик - показать окно):'
+            'Показать окно (Alt+T), Пауза/Продолжить (Alt+Space), Следующий трек (Alt+L),'
+            'Предыдущий трек (Alt+J), Стоп (Alt+S), Заново (Alt+G), Громче (+1%) (Alt+Up),'
+            'Тише (-1%) (Alt+Down), Без звука (Alt+M), Моя волна (Alt+W),'
+            'Сменить стиль обложки (Alt+C), Выход. Сочетания Alt+... работают всегда, даже из трея.'
             ''
             'Треки, которые VK отдаёт в формате HLS (ссылка ...m3u8), плеер сам скачивает,'
             'расшифровывает и кэширует во временной папке PsRadioVkCache (кэш живёт 2 часа),'
@@ -1141,14 +1163,14 @@ function Get-HotkeyDefs {
         @{ Id = 1;  Mods = $alt; Vk = [uint32]0x20; Label = 'Alt+Space'; Menu = 'Пауза / Продолжить' },
         @{ Id = 2;  Mods = $alt; Vk = [uint32]0x4C; Label = 'Alt+L';     Menu = 'Следующий трек' },
         @{ Id = 3;  Mods = $alt; Vk = [uint32]0x4A; Label = 'Alt+J';     Menu = 'Предыдущий трек' },
-        @{ Id = 4;  Mods = $alt; Vk = [uint32]0x26; Label = 'Alt+Up';    Menu = 'Громче (+5%)' },
-        @{ Id = 5;  Mods = $alt; Vk = [uint32]0x28; Label = 'Alt+Down';  Menu = 'Тише (-5%)' },
+        @{ Id = 4;  Mods = $alt; Vk = [uint32]0x26; Label = 'Alt+Up';    Menu = 'Громче (+1%)' },
+        @{ Id = 5;  Mods = $alt; Vk = [uint32]0x28; Label = 'Alt+Down';  Menu = 'Тише (-1%)' },
         @{ Id = 6;  Mods = $alt; Vk = [uint32]0x4D; Label = 'Alt+M';     Menu = 'Без звука' },
         @{ Id = 7;  Mods = $alt; Vk = [uint32]0x53; Label = 'Alt+S';     Menu = 'Стоп' },
-        @{ Id = 8;  Mods = $alt; Vk = [uint32]0x47; Label = 'Alt+G';     Menu = '' },
+        @{ Id = 8;  Mods = $alt; Vk = [uint32]0x47; Label = 'Alt+G';     Menu = 'Заново' },
         @{ Id = 9;  Mods = $alt; Vk = [uint32]0x54; Label = 'Alt+T';     Menu = 'Показать окно' },
         @{ Id = 10; Mods = $alt; Vk = [uint32]0x43; Label = 'Alt+C';     Menu = 'Сменить стиль обложки' },
-        @{ Id = 11; Mods = $alt; Vk = [uint32]0x57; Label = 'Alt+W';     Menu = '' }
+        @{ Id = 11; Mods = $alt; Vk = [uint32]0x57; Label = 'Alt+W';     Menu = 'Моя волна' }
     )
 }
 
@@ -1182,8 +1204,8 @@ function Invoke-HotkeyAction {
         1 { Invoke-PauseToggle }
         2 { Invoke-StepStation 1 }
         3 { Invoke-StepStation -1 }
-        4 { Invoke-VolumeChange 5 }
-        5 { Invoke-VolumeChange -5 }
+        4 { Invoke-VolumeChange 1 }
+        5 { Invoke-VolumeChange -1 }
         6 { Invoke-MuteToggle }
         7 { Invoke-Stop }
         8 { Invoke-Reconnect }
@@ -1389,14 +1411,22 @@ namespace PsRadio {
     $miStop.Text = 'Стоп'
     $miStop.ShortcutKeyDisplayString = 'Alt+S'
     $miStop.Add_Click({ Invoke-Stop; Update-TrayTooltip })
+    $miRestart = New-Object System.Windows.Forms.ToolStripMenuItem
+    $miRestart.Text = 'Заново'
+    $miRestart.ShortcutKeyDisplayString = 'Alt+G'
+    $miRestart.Add_Click({ Invoke-Reconnect; Update-TrayTooltip })
+    $miWave = New-Object System.Windows.Forms.ToolStripMenuItem
+    $miWave.Text = 'Моя волна'
+    $miWave.ShortcutKeyDisplayString = 'Alt+W'
+    $miWave.Add_Click({ if ($script:Tab -eq 'yandex') { Invoke-StartYandexWave } else { Invoke-StartWave }; Update-TrayTooltip })
     $miVolUp = New-Object System.Windows.Forms.ToolStripMenuItem
-    $miVolUp.Text = 'Громче (+5%)'
+    $miVolUp.Text = 'Громче (+1%)'
     $miVolUp.ShortcutKeyDisplayString = 'Alt+Up'
-    $miVolUp.Add_Click({ Invoke-VolumeChange 5; Update-TrayTooltip })
+    $miVolUp.Add_Click({ Invoke-VolumeChange 1; Update-TrayTooltip })
     $miVolDown = New-Object System.Windows.Forms.ToolStripMenuItem
-    $miVolDown.Text = 'Тише (-5%)'
+    $miVolDown.Text = 'Тише (-1%)'
     $miVolDown.ShortcutKeyDisplayString = 'Alt+Down'
-    $miVolDown.Add_Click({ Invoke-VolumeChange -5; Update-TrayTooltip })
+    $miVolDown.Add_Click({ Invoke-VolumeChange -1; Update-TrayTooltip })
     $miMute = New-Object System.Windows.Forms.ToolStripMenuItem
     $miMute.Text = 'Без звука'
     $miMute.ShortcutKeyDisplayString = 'Alt+M'
@@ -1414,14 +1444,16 @@ namespace PsRadio {
     [void]$menu.Items.Add($miNext)
     [void]$menu.Items.Add($miPrev)
     [void]$menu.Items.Add($miStop)
+    [void]$menu.Items.Add($miRestart)
     [void]$menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator))
     [void]$menu.Items.Add($miVolUp)
     [void]$menu.Items.Add($miVolDown)
     [void]$menu.Items.Add($miMute)
+    [void]$menu.Items.Add($miWave)
     [void]$menu.Items.Add($miStyle)
     [void]$menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator))
     [void]$menu.Items.Add($miExit)
-    $script:TrayCommandItems = @($miPause, $miNext, $miPrev, $miStop, $miVolUp, $miVolDown, $miMute, $miStyle)
+    $script:TrayCommandItems = @($miPause, $miNext, $miPrev, $miStop, $miRestart, $miVolUp, $miVolDown, $miMute, $miWave, $miStyle)
     $ni.ContextMenuStrip = $menu
     $ni.Add_DoubleClick({ Invoke-TrayShow })
     $ni.Add_MouseClick({ param($snd, $ev) if ($ev.Button -eq [System.Windows.Forms.MouseButtons]::Left) { Invoke-TrayShow } })
@@ -1452,7 +1484,7 @@ function Invoke-TrayHide {
         if ($script:TrayHwnd -and $script:TrayHwnd -ne [IntPtr]::Zero) { [void][PsRadio.TrayNative]::ShowWindow($script:TrayHwnd, 0) }
         if (-not $script:TrayTipShown -and -not $env:RADIO_TEST_TRAY_NOSHOW) {
             $script:TrayTipShown = $true
-            try { $script:TrayIcon.ShowBalloonTip(4000, 'Плеер', 'Плеер свёрнут в трей. Горячие клавиши: Alt+Space - пауза, Alt+L / Alt+J - трек, Alt+Up / Alt+Down - громкость, Alt+T - показать окно. Остальное - в меню значка (правый клик).', [System.Windows.Forms.ToolTipIcon]::Info) } catch { }
+            try { $script:TrayIcon.ShowBalloonTip(5000, 'Плеер', 'Плеер свёрнут в трей. Alt+Space - пауза, Alt+L / Alt+J - трек, Alt+Up / Alt+Down - громкость, Alt+G - заново, Alt+W - волна, Alt+C - стиль, Alt+T - показать окно. Полный список - клавиша ? или F1 в окне плеера.', [System.Windows.Forms.ToolTipIcon]::Info) } catch { }
         }
     } catch {
         $script:TrayHidden = $false
@@ -2177,6 +2209,120 @@ function Show-AuthPanel {
     $script:AuthPanelRect = @{ Left = $left; Top = $top; Width = $boxW; Height = $rowsCount }
 }
 
+function Show-KeyHelp {
+    # Полная справка по клавишам и сочетаниям (F1 или ?): прокручивается стрелками/PgUp/PgDn, закрывается Esc/Enter/F1/?.
+    try { $ww = [Console]::WindowWidth; $wh = [Console]::WindowHeight } catch { return }
+    if ($ww -lt 20 -or $wh -lt 6) { return }
+    $w = [Math]::Max(10, $ww - 1)
+    $raw = @(
+        'СПРАВКА: КЛАВИШИ, СОЧЕТАНИЯ И ДЕЙСТВИЯ',
+        '',
+        'ОСНОВНОЕ ОКНО',
+        '  Tab                      - сменить вкладку (Плейлист / VK Музыка / Яндекс Музыка)',
+        '  Enter                    - играть выбранный трек',
+        '  цифры + Enter            - играть трек по номеру (Backspace - стереть)',
+        '  <- / ->  (N / P)         - предыдущий / следующий трек',
+        '  Esc                      - стоп (если играет) / выход (если остановлено); в тексте - назад',
+        '  Вверх / Вниз  (+ / -)    - громкость +/-1%',
+        '  Alt + колесо мыши        - громкость +/-5% (колесо вверх - громче, вниз - тише)',
+        '  Колесо мыши              - прокрутка списка (ровно один трек за щелчок)',
+        '  Пробел                   - пауза / продолжить',
+        '  S / R                    - стоп / заново (перезапуск текущего трека)',
+        '  M                        - без звука',
+        '  E / Z                    - повтор (весь список -> один -> выкл) / перемешивание',
+        '  W                        - «Моя волна» (VK или Яндекс Музыка)',
+        '  F или /                  - поиск (VK - по своему списку, Яндекс - по каталогу)',
+        '  B                        - окно ваших плейлистов (VK / Яндекс)',
+        '  K                        - вход в аккаунт: Enter - браузер, Tab - токен, Esc - отмена',
+        '  C                        - стиль обложки (3D-обложка -> арт -> ASCII)',
+        '  L                        - режим текста песни (L или Esc - выход)',
+        '  O                        - открыть папку с музыкой',
+        '  F5                       - обновить список / плейлист / поиск / "Мне нравится"',
+        '  T                        - свернуть в трей / показать окно',
+        '  Q или Ctrl+C             - выход',
+        '  F1 или ?                 - эта справка (буквы работают и в русской раскладке)',
+        '',
+        'ОКНО ПЛЕЙЛИСТОВ (B)',
+        '  Вверх / Вниз, PgUp/PgDn, колесо мыши - выбор плейлиста',
+        '  Enter - открыть; F5 - обновить; Esc или B - закрыть',
+        '',
+        'ОКНО ВХОДА В АККАУНТ (K)',
+        '  Enter - открыть браузер со страницей входа / получения токена',
+        '  Tab   - вставить токен вручную; Esc - отмена',
+        '',
+        'ТЕКСТ ПЕСНИ (L)',
+        '  Пробел - пауза; <- / -> - трек; +/- - громкость; T - трей; Q - выход; L/Esc - назад',
+        '',
+        'ГЛОБАЛЬНЫЕ ГОРЯЧИЕ КЛАВИШИ (работают всегда, в том числе из трея)',
+        '  Alt+Space - пауза/продолжить; Alt+L - следующий; Alt+J - предыдущий',
+        '  Alt+Up / Alt+Down - громкость +/-1%; Alt+M - без звука; Alt+S - стоп',
+        '  Alt+G - заново; Alt+T - показать окно/трей; Alt+C - стиль; Alt+W - волна',
+        '',
+        'ТРЕЙ (значок в области уведомлений)',
+        '  Левый клик или двойной клик - показать окно; правый клик - меню команд.',
+        '  Пункты меню: Показать окно (Alt+T), Пауза/Продолжить (Alt+Space), Следующий (Alt+L),',
+        '  Предыдущий (Alt+J), Стоп (Alt+S), Заново (Alt+G), Громче (+1%) (Alt+Up),',
+        '  Тише (-1%) (Alt+Down), Без звука (Alt+M), Моя волна (Alt+W),',
+        '  Сменить стиль обложки (Alt+C), Выход.',
+        '  Справа от пунктов меню показаны соответствующие сочетания Alt+...'
+    )
+    $lines = New-Object System.Collections.Generic.List[string]
+    foreach ($ln in $raw) {
+        $parts = Split-AuthText -Text ([string]$ln) -Width $w
+        foreach ($p in $parts) { $lines.Add([string]$p) }
+    }
+    $total = $lines.Count
+    $view = [Math]::Max(1, $wh - 2)
+    $top = 0
+    $writeRow = {
+        param([int]$r, [string]$txt, [string]$color)
+        if ($txt.Length -lt $w) { $txt = $txt.PadRight($w) }
+        if ($txt.Length -gt $w) { $txt = $txt.Substring(0, $w) }
+        try {
+            [Console]::SetCursorPosition(0, $r)
+            [Console]::ResetColor()
+            [Console]::ForegroundColor = [ConsoleColor]$color
+            [Console]::Write($txt)
+            [Console]::ResetColor()
+        } catch { }
+    }
+    $draw = {
+        & $writeRow 0 ' СПРАВКА ПО КЛАВИШАМ И СОЧЕТАНИЯМ КЛАВИШ' 'Cyan'
+        for ($r = 1; $r -le $view; $r++) {
+            $idx = $top + $r - 1
+            if ($idx -ge 0 -and $idx -lt $total) {
+                $t = [string]$lines[$idx]
+                $col = 'Gray'
+                if ($t.Length -gt 0 -and -not $t.StartsWith(' ')) { $col = 'Yellow' }
+                & $writeRow $r $t $col
+            } else { & $writeRow $r '' 'Gray' }
+        }
+        $from = 0; if ($total -gt 0) { $from = $top + 1 }
+        $to = [Math]::Min($total, $top + $view)
+        $foot = ' Вверх/Вниз/PgUp/PgDn - прокрутка | Esc/Enter/F1/? - закрыть | строки ' + $from + '-' + $to + ' из ' + $total
+        & $writeRow ($wh - 1) $foot 'DarkGray'
+    }
+    try { [Console]::Clear() } catch { }
+    $script:CoverSixelRect = ''
+    $script:CoverSixelRectInfo = $null
+    & $draw
+    while ($true) {
+        $ev = $null
+        try { $ev = Get-ConsoleInputEvent } catch { $ev = $null }
+        if ($null -eq $ev) { Start-Sleep -Milliseconds 25; continue }
+        if ($ev.Kind -ne 'key') { continue }
+        $ki = $ev.Key
+        if ($ki.Key -eq [ConsoleKey]::Escape -or $ki.Key -eq [ConsoleKey]::Enter -or $ki.Key -eq [ConsoleKey]::F1 -or $ki.Key -eq [ConsoleKey]::Q -or $ki.KeyChar -eq '?') { break }
+        if ($ki.Key -eq [ConsoleKey]::UpArrow) { if ($top -gt 0) { $top--; & $draw } }
+        elseif ($ki.Key -eq [ConsoleKey]::DownArrow) { if ($top + $view -lt $total) { $top++; & $draw } }
+        elseif ($ki.Key -eq [ConsoleKey]::PageUp) { $top = [Math]::Max(0, $top - $view); & $draw }
+        elseif ($ki.Key -eq [ConsoleKey]::PageDown) { $top = [Math]::Min([Math]::Max(0, $total - $view), $top + $view); & $draw }
+    }
+    try { [Console]::Clear() } catch { }
+    $script:RedrawRequested = $true
+    $script:LyricsNeedClear = $true
+}
+
 function Invoke-VkTokenPrompt {
     if (-not $script:Interactive) { return }
     $script:InputBuffer = ''
@@ -2753,19 +2899,17 @@ function Invoke-VolumeChange {
 }
 
 function Invoke-MouseWheel {
-    # Колесо мыши: без Alt - прокрутка списка текущей вкладки (и окна плейлистов); с зажатым Alt - громкость (+/-5% за щелчок).
-    # Стрелки вверх/вниз по-прежнему меняют громкость и не меняются.
+    # Колесо мыши: один щелчок = один шаг. Без Alt - прокрутка списка (ровно один трек за щелчок);
+    # с зажатым Alt - громкость (+/-5% за щелчок). Стрелки и +/- меняют громкость по 1%.
     param([int]$Delta, [bool]$Alt = $false)
     if ($Delta -eq 0) { return }
-    $steps = [int][Math]::Ceiling([Math]::Abs($Delta) / 120.0)
-    if ($steps -lt 1) { $steps = 1 }
     $dir = 1
     if ($Delta -lt 0) { $dir = -1 }
-    if ($Alt) { Invoke-VolumeChange (5 * $dir * $steps); return }
+    if ($Alt) { Invoke-VolumeChange (5 * $dir); return }
     # Прокрутка списка: колесо вниз (Delta<0) - к следующему треку, колесо вверх - к предыдущему.
     $listDir = -$dir
     if ($script:PlaylistsOpen) {
-        try { Move-PlaylistsCursor ($listDir * $steps) } catch { }
+        try { Move-PlaylistsCursor $listDir } catch { }
         return
     }
     if ($script:LyricsMode) { return }
@@ -2775,7 +2919,7 @@ function Invoke-MouseWheel {
     $cur = [int]$script:CursorIndex
     if ($cur -lt 0) { $cur = 0 }
     if ($cur -ge $count) { $cur = $count - 1 }
-    $new = $cur + $listDir * $steps
+    $new = $cur + $listDir
     if ($new -lt 0) { $new = 0 }
     if ($new -ge $count) { $new = $count - 1 }
     if ($new -ne $script:CursorIndex) {
@@ -3116,6 +3260,7 @@ function Invoke-Key {
         $script:QuitRequested = $true
         return
     }
+    if ($k -eq [ConsoleKey]::F1 -or $ch -eq '?') { Show-KeyHelp; return }
 
     # Открыто окно плейлистов (VK / Яндекс Музыка) - все клавиши обрабатывает оно.
     if ($script:PlaylistsOpen) { Invoke-PlaylistsKey $Key; return }
@@ -3138,6 +3283,11 @@ function Invoke-Key {
         } elseif ($script:Tab -eq 'yandex') {
             if ($null -ne $script:YandexPlaylistActive) { [void](Load-YandexPlaylistTracks -Playlist $script:YandexPlaylistActive) }
             elseif ($script:YandexQuery) { Invoke-YandexSearch -Query $script:YandexQuery }
+            elseif ($script:YandexLikesLoaded) {
+                $script:YandexLikesLoaded = $false
+                $script:YandexLikedList = $null
+                Enter-YandexTab
+            }
             else { Invoke-YandexSearchPrompt }
         } else {
             Invoke-MusicRefresh
@@ -3218,12 +3368,12 @@ function Invoke-Key {
     if ($k -eq [ConsoleKey]::Spacebar) { Invoke-PauseToggle; return }
     if ($k -eq [ConsoleKey]::LeftArrow) { Invoke-StepStation -1; return }
     if ($k -eq [ConsoleKey]::RightArrow) { Invoke-StepStation 1; return }
-    if ($k -eq [ConsoleKey]::UpArrow) { Invoke-VolumeChange 5; return }
-    if ($k -eq [ConsoleKey]::DownArrow) { Invoke-VolumeChange -5; return }
+    if ($k -eq [ConsoleKey]::UpArrow) { Invoke-VolumeChange 1; return }
+    if ($k -eq [ConsoleKey]::DownArrow) { Invoke-VolumeChange -1; return }
 
 
-    if ($ch -eq '+' -or $ch -eq '=') { Invoke-VolumeChange 5; return }
-    if ($ch -eq '-' -or $ch -eq '_') { Invoke-VolumeChange -5; return }
+    if ($ch -eq '+' -or $ch -eq '=') { Invoke-VolumeChange 1; return }
+    if ($ch -eq '-' -or $ch -eq '_') { Invoke-VolumeChange -1; return }
     if ($ch -eq '/') {
         if ($script:Tab -eq 'yandex') { Invoke-YandexSearchPrompt }
         elseif ($script:Tab -eq 'vk') { Invoke-VkFilterPrompt }
@@ -3584,6 +3734,8 @@ function Save-YandexAuth {
     $tok = ConvertTo-YandexToken $AccessToken
     if (-not $tok) { return '' }
     $script:YandexToken = $tok
+    $script:YandexLikesLoaded = $false
+    $script:YandexLikedList = $null
     if ($RefreshToken) { $script:YandexRefreshToken = ([string]$RefreshToken).Trim() }
     if ($ExpiresIn -gt 0) { $script:YandexTokenExpiresAt = (Get-UnixNow) + [long]$ExpiresIn }
     elseif (-not $script:YandexTokenExpiresAt) { $script:YandexTokenExpiresAt = [long]0 }
@@ -3610,6 +3762,8 @@ function Set-YandexToken {
     $script:YandexToken = $tok
     $script:YandexRefreshToken = [string]$info.RefreshToken
     $script:YandexTokenExpiresAt = [long]$info.ExpiresAt
+    $script:YandexLikesLoaded = $false
+    $script:YandexLikedList = $null
     # Другой токен - другая волна: не тянем queue/историю от прежнего токена.
     $script:YandexWaveLastTrackId = ''
     $script:YandexWaveBatchId = ''
@@ -3950,11 +4104,14 @@ function Invoke-YandexDeviceAuthFlow {
     $script:YandexPlaylists = [System.Collections.Generic.List[object]]::new()
     $script:YandexPlaylistsLoaded = $false
     $script:YandexPlaylistsError = ''
+    $script:YandexLikesLoaded = $false
+    $script:YandexLikedList = $null
     try { [void](Invoke-YandexApi -Path '/account/status') } catch { }
     if ($script:YandexSaveError) { Set-Message ('Вход выполнен, но токен не сохранён в yandex-token.txt: ' + $script:YandexSaveError) -DurationSeconds 8 -IsError }
     elseif ($rt) { Set-Message 'Вход выполнен: токен сохранён, срок действия продлевается автоматически.' -DurationSeconds 5 }
     else { Set-Message 'Вход выполнен: токен Яндекс Музыки сохранён.' -DurationSeconds 4 }
     Resume-YandexWaveAfterAuth
+    if ($script:Tab -eq 'yandex') { try { Enter-YandexTab } catch { } }
     return $true
 }
 function Resume-YandexWaveAfterAuth {
@@ -3974,25 +4131,27 @@ function Initialize-YandexReadme {
     $lines = @(
         'Яндекс Музыка в Radio.ps1 — как войти и как это работает',
         '',
-        'Способ 1 (рекомендуется) — автоматический вход по коду (OAuth Device Flow):',
+        'Способ 1 (рекомендуется) — окно входа по OAuth-ссылке (способ 2):',
         '1. Запустите Radio.cmd, перейдите на вкладку "Яндекс Музыка" (Tab) и нажмите K.',
-        '2. Откроется окно входа: нажмите Enter — браузер откроет https://ya.ru/device с кодом',
-        '   (или откройте ссылку вручную; код, например ab12cd34, показан в окне входа).',
-        '3. Войдите в свой Яндекс-аккаунт и подтвердите вход в браузере.',
-        '4. Плеер сам дождётся статуса, получит токен и сохранит его в yandex-token.txt вместе с refresh-токеном.',
+        '2. Откроется окно входа: нажмите Enter — браузер откроет OAuth-ссылку из способа 2:',
+        '   https://oauth.yandex.ru/authorize?response_type=token&client_id=c0ebe342af7d48fbbbfd0e84532a2b50',
+        '   (если эта ссылка выдаёт ошибку приложения, попробуйте вторую:',
+        '   https://oauth.yandex.ru/authorize?response_type=token&client_id=23cabbbdc6cd418abb4b39c32c41195d).',
+        '3. Войдите в Яндекс-аккаунт и разрешите доступ приложению.',
+        '4. Скопируйте из адресной строки значение access_token=... (всё до знака &) или всю ссылку.',
+        '5. Нажмите в окне входа Tab и вставьте токен (Enter).',
+        '   В окне входа: Enter - открыть браузер, Tab - вставить токен вручную, Esc - отмена.',
+        '   Токен сохраняется в yandex-token.txt; срок действия OAuth-токена около года.',
+        '',
+        'Способ 2 — автоматический вход по коду (OAuth Device Flow, refresh-токен; консольный режим -NoUi):',
+        '1. Запустите Radio.ps1 -NoUi, перейдите на вкладку "Яндекс Музыка" (Tab) и нажмите K.',
+        '2. В строке ввода введите: код   (и нажмите Enter).',
+        '3. Внизу появится ссылка https://ya.ru/device и код (например, ab12cd34).',
+        '4. Откройте ссылку в браузере, войдите в свой Яндекс-аккаунт и введите этот код.',
+        '5. Плеер сам получит токен и сохранит его в yandex-token.txt вместе с refresh-токеном.',
         '   Срок действия токена продлевается автоматически (перед истечением и при ответе 401),',
         '   поэтому токен не "заканчивается" и "Моя волна" может работать постоянно.',
         '   (Вход по коду работает, пока страница подтверждения открыта; код действует 5 минут.)',
-        '   В окне входа: Enter - открыть браузер, Tab - вставить токен вручную, Esc - отмена.',
-        '',
-        'Способ 2 — OAuth-ссылка (токен действует около года, продление только заменой токена):',
-        '1. Войдите в аккаунт Яндекс Музыки в браузере: https://music.yandex.ru',
-        '2. Откройте ссылку (токен появится в адресной строке после #access_token=...):',
-        '   https://oauth.yandex.ru/authorize?response_type=token&client_id=23cabbbdc6cd418abb4b39c32c41195d',
-        '   Если эта ссылка выдаёт ошибку приложения, попробуйте вторую:',
-        '   https://oauth.yandex.ru/authorize?response_type=token&client_id=c0ebe342af7d48fbbbfd0e84532a2b50',
-        '   Разрешите доступ и скопируйте из адресной строки значение access_token=... (всё до знака &)',
-        '   либо скопируйте всю ссылку целиком — плеер сам вытащит токен.',
         '',
         'Способ 3 — взять токен из сайта music.yandex.ru (F12 -> Сеть -> Заголовки запроса):',
         '   найдите "Authorization: OAuth y0_..." и скопируйте значение после "OAuth ".',
@@ -4010,15 +4169,28 @@ function Initialize-YandexReadme {
         '  волна не выключается, а повторяет попытку (3, 6, 12, 24, 48, 60 с) и продолжает играть.',
         '  Волна каждый раз разная на одном токене: продолжение цепочки (queue + фидбек), смена',
         '  настроек станции (настроение/разнообразие) и пропуск недавно игравших треков (до 100).',
-        '- B — ваши плейлисты Яндекс Музыки (отдельное окно: стрелки - выбор, Enter - загрузить, F5 - обновить, Esc - закрыть).',
-        '- K — окно входа в аккаунт: Enter открыть браузер (ya.ru/device), Tab вставить токен, Esc отмена.',
+        '- B — ваши плейлисты Яндекс Музыки (отдельное окно: стрелки/PgUp/PgDn/колесо - выбор, Enter - загрузить, F5 - обновить, Esc или B - закрыть).',
+        '- K — окно входа в аккаунт: Enter открыть браузер (OAuth-ссылка), Tab вставить токен, Esc отмена.',
+        '- При входе на вкладку с токеном автоматически показываются лайкнутые треки ("Мне нравится");',
+        '  F5 на этом списке перезагружает его с сервера.',
         '- E — повтор (весь список -> один текущий трек -> выкл), Z — перемешивание (вперемешку).',
         '- Треки кэшируются в %TEMP%\PsRadioYandexCache (12 часов).',
         '',
-        'Горячие клавиши (работают всегда, в том числе когда окно свёрнуто в трей):',
-        'Alt+Space — пауза/продолжить, Alt+L — следующий трек, Alt+J — предыдущий,',
-        'Alt+Up / Alt+Down — громкость, Alt+M — без звука, Alt+S — стоп, Alt+G — заново,',
-        'Alt+T — показать окно, Alt+C — стиль обложки, Alt+W — волна.'
+        'Клавиши и действия (буквы работают и в русской раскладке):',
+        '- Tab — сменить вкладку (Плейлист / VK Музыка / Яндекс Музыка).',
+        '- Enter или цифры + Enter — играть выбранный трек или трек по номеру (Backspace — стереть номер).',
+        '- <- / -> (или N / P) — предыдущий / следующий трек; Пробел — пауза/продолжить; S — стоп; R — заново.',
+        '- M — без звука; E — повтор; Z — перемешивание; C — стиль обложки; L — текст песни (L или Esc — выход).',
+        '- Громкость: Вверх/Вниз, +/-, Alt+Up/Alt+Down — по 1%; Alt+колесо мыши — по 5%.',
+        '- Колесо мыши — прокрутка списка текущей вкладки и окна плейлистов по одному пункту за щелчок.',
+        '- O — открыть папку с музыкой; F5 — обновить; T — свернуть в трей/показать окно;',
+        '  Esc — стоп (если играет) или выход (если остановлено); Q или Ctrl+C — выход; F1 или ? — полная справка.',
+        '',
+        'Меню значка в трее (правый клик; левый или двойной клик — показать окно):',
+        'Показать окно (Alt+T), Пауза/Продолжить (Alt+Space), Следующий трек (Alt+L),',
+        'Предыдущий трек (Alt+J), Стоп (Alt+S), Заново (Alt+G), Громче (+1%) (Alt+Up),',
+        'Тише (-1%) (Alt+Down), Без звука (Alt+M), Моя волна (Alt+W),',
+        'Сменить стиль обложки (Alt+C), Выход. Сочетания Alt+... работают всегда, даже из трея.'
     )
     try { [IO.File]::WriteAllText($f, (($lines -join "`r`n") + "`r`n"), (New-Object System.Text.UTF8Encoding($false))) } catch { }
 }
@@ -4423,6 +4595,49 @@ function Get-YandexPlaylistTracks {
     try { $pl = $data.result } catch { $pl = $null }
     if ($null -eq $pl) { throw 'плейлист не найден.' }
     return (ConvertFrom-YandexPlaylistTracks -Playlist $pl)
+}
+
+function Get-YandexLikedTracks {
+    # Треки с отметкой "Мне нравится": GET /users/{uid}/likes/tracks -> result.library.tracks (полные или короткие ссылки).
+    $uid = Get-YandexUid
+    if (-not $uid) { throw 'не удалось определить пользователя Яндекса (проверьте токен).' }
+    $data = Invoke-YandexApi -Path ('/users/' + [Uri]::EscapeDataString($uid) + '/likes/tracks') -RequireAuth
+    $lib = $null
+    try { if ($null -ne $data -and $null -ne $data.result -and $null -ne $data.result.PSObject.Properties['library'] -and $null -ne $data.result.library) { $lib = $data.result.library } } catch { }
+    if ($null -eq $lib) {
+        try { if ($null -ne $data -and $null -ne $data.result -and $null -ne $data.result.PSObject.Properties['tracks']) { $lib = $data.result } } catch { }
+    }
+    $empty = [System.Collections.Generic.List[object]]::new()
+    if ($null -eq $lib) { return ,$empty }
+    $tracksArr = @()
+    try { if ($null -ne $lib.PSObject.Properties['tracks'] -and $null -ne $lib.tracks) { $tracksArr = @($lib.tracks) } } catch { $tracksArr = @() }
+    if ($tracksArr.Count -eq 0) { return ,$empty }
+    $wrap = [pscustomobject]@{ tracks = $tracksArr }
+    $list = ConvertFrom-YandexPlaylistTracks -Playlist $wrap
+    if ($null -eq $list) { return ,$empty }
+    return ,$list
+}
+
+function Enter-YandexTab {
+    # При входе на вкладку Яндекс Музыка показываем лайкнутые треки ("Мне нравится"), если нет поиска/волны/плейлиста.
+    try {
+        if (-not (Get-YandexToken)) { return }
+        if ($script:YandexWaveActive) { return }
+        if ($script:YandexQuery) { return }
+        if ($null -ne $script:YandexPlaylistActive) { return }
+        if ($script:YandexLikesLoaded) { return }
+        $liked = Get-YandexLikedTracks
+        if ($null -ne $liked -and $liked.Count -gt 0) {
+            $script:YandexLikesLoaded = $true
+            $script:YandexLikedList = $liked
+            $script:YandexSearchList = $liked
+            $script:YandexSearched = $false
+            $script:YandexError = ''
+            Set-YandexDisplayedList $liked
+            if ($script:Tab -eq 'yandex') { Set-Cursor 0; Set-ListTop 0 }
+            $script:RedrawRequested = $true
+        }
+    } catch { }
 }
 
 function Set-YandexDisplayedList {
@@ -5366,6 +5581,7 @@ function Complete-YandexTokenPaste {
         if ($em -match 'недействителен|доступ запрещён|истёк') { Set-Message ('Токен сохранён, но Яндекс его не принял: ' + $em) -DurationSeconds 8 -IsError }
     }
     Resume-YandexWaveAfterAuth
+    if ($script:Tab -eq 'yandex') { try { Enter-YandexTab } catch { } }
     $script:RedrawRequested = $true
     return $true
 }
@@ -5373,21 +5589,67 @@ function Complete-YandexTokenPaste {
 function Invoke-YandexTokenPrompt {
     if (-not $script:Interactive) { return }
     $script:InputBuffer = ''
-    if ($script:UseUi) {
-        # В UI сразу показываем панель входа по коду: Enter - открыть браузер, Tab - вставить токен, Esc - отмена.
-        [void](Invoke-YandexDeviceAuthFlow)
+    if (-not $script:UseUi) {
+        $line = Read-ConsolePrompt 'Токен Яндекса: вставьте токен или "код" (автовход); Enter - отмена:'
+        if ($null -eq $line) { return }
+        $raw = ([string]$line).Trim()
+        if (-not $raw) { return }
+        if ($raw -match '^(?i)(код|code)$') {
+            # Автоматический вход по коду: токен + refresh_token, продление без участия пользователя.
+            [void](Invoke-YandexDeviceAuthFlow)
+            return
+        }
+        [void](Complete-YandexTokenPaste -Raw $raw)
         return
     }
-    $line = Read-ConsolePrompt 'Токен Яндекса: вставьте токен или "код" (автовход); Enter - отмена:'
-    if ($null -eq $line) { return }
-    $raw = ([string]$line).Trim()
-    if (-not $raw) { return }
-    if ($raw -match '^(?i)(код|code)$') {
-        # Автоматический вход по коду: токен + refresh_token, продление без участия пользователя.
-        [void](Invoke-YandexDeviceAuthFlow)
-        return
+    # UI: окно входа по OAuth-ссылке (способ 2): Enter открывает браузер, Tab - вставить токен, Esc - отмена.
+    $url = ''
+    try { $url = [string]$script:YandexTokenAuthUrl } catch { $url = '' }
+    if (-not $url) { $url = 'https://oauth.yandex.ru/authorize?response_type=token&client_id=c0ebe342af7d48fbbbfd0e84532a2b50' }
+    $title = 'Яндекс Музыка - аккаунт'
+    $hotkeys = 'Enter: открыть браузер . Tab: вставить токен . Esc: отмена'
+    $status = 'Ожидаю токен: войди в браузере и нажми Tab, чтобы вставить токен.'
+    $statusColor = 'Yellow'
+    $lines = @(
+        '1. Нажми Enter или открой в браузере ссылку (способ 2):',
+        ('   ' + $url),
+        '2. Войди в Яндекс-аккаунт и разреши доступ приложению.',
+        '3. Скопируй из адресной строки значение access_token=... (или всю ссылку).',
+        '4. Нажми Tab и вставь токен.'
+    )
+    Show-AuthPanel -Title $title -Lines $lines -Status $status -StatusColor $statusColor -Hotkeys $hotkeys
+    $done = $false
+    while (-not $done) {
+        $ev = $null
+        try { $ev = Get-ConsoleInputEvent } catch { $ev = $null }
+        if ($null -eq $ev) { Start-Sleep -Milliseconds 35; continue }
+        if ($ev.Kind -ne 'key') { continue }
+        $ki = $ev.Key
+        if ($ki.Key -eq [ConsoleKey]::Escape) { break }
+        if ($ki.Key -eq [ConsoleKey]::Enter) {
+            if (Open-UrlInBrowser $url) {
+                $status = 'Браузер открыт. После входа скопируй access_token из адресной строки и нажми Tab.'
+                $statusColor = 'Yellow'
+            } else {
+                $status = 'Не удалось открыть браузер. Скопируй ссылку выше и открой её вручную.'
+                $statusColor = 'Red'
+            }
+            Show-AuthPanel -Title $title -Lines $lines -Status $status -StatusColor $statusColor -Hotkeys $hotkeys
+            continue
+        }
+        if ($ki.Key -eq [ConsoleKey]::Tab) {
+            $line = Read-ConsolePrompt 'Токен Яндекса (Enter - отмена):'
+            if ($null -ne $line -and ([string]$line).Trim()) {
+                if (Complete-YandexTokenPaste -Raw ([string]$line)) { $done = $true; break }
+                $status = 'Токен не распознан. Вставьте токен или ссылку с access_token=... (Tab).'
+                $statusColor = 'Red'
+            }
+            Show-AuthPanel -Title $title -Lines $lines -Status $status -StatusColor $statusColor -Hotkeys $hotkeys
+            continue
+        }
     }
-    [void](Complete-YandexTokenPaste -Raw $raw)
+    $script:RedrawRequested = $true
+    try { [Console]::CursorVisible = $false } catch { }
 }
 
 function Show-YandexStatus {
@@ -8715,24 +8977,24 @@ function Get-HelpLines {
     if ($IsYandex) {
         return @(
             ' F: поиск | W: волна | Enter: играть | <-/->: трек | B: плейлисты | E: повтор | Z: микс',
-            ' K: токен | Пробел-пауза | S-стоп | M-без звука | R-сначала | C-стиль | L-текст | T/Q'
+            ' K: вход | Пробел-пауза | S-стоп | M-тихо | R-сначала | C-стиль | L-текст | F1: справка | T/Q'
         )
     }
     if ($IsMusic) {
         return @(
             ' Enter: играть | <-/->: трек | +/-: громкость | E: повтор | Z: микс | C-стиль | L-текст',
-            ' O: папка | F5 | Tab: вкладка | Пробел-пауза | S-стоп | M-без звука | R-сначала | T/Q'
+            ' O: папка | F5 | Tab: вкладка | Пробел-пауза | S-стоп | M-тихо | R-сначала | F1: справка | T/Q'
         )
     }
     if ($IsVk) {
         return @(
             ' W: волна | Enter: играть | <-/->: трек | F: поиск | B: плейлисты | E: повтор | Z: микс',
-            ' K-токен | Пробел-пауза | S-стоп | M-без звука | F5 | Tab | C-стиль | L-текст | T/Q'
+            ' K: вход | Пробел-пауза | S-стоп | M-тихо | F5 | Tab | C-стиль | L-текст | F1: справка | T/Q'
         )
     }
     return @(
         ' Enter: играть | <-/->: трек | +/-: громкость | E: повтор | Z: микс | C-стиль | L-текст',
-        ' O: папка | F5 | Tab: вкладка | Пробел-пауза | S-стоп | M-без звука | R-сначала | T/Q'
+        ' O: папка | F5 | Tab: вкладка | Пробел-пауза | S-стоп | M-тихо | R-сначала | F1: справка | T/Q'
     )
 }
 # ============================== Окно плейлистов (VK / Яндекс Музыка) ==============================
@@ -8852,6 +9114,7 @@ function Invoke-PlaylistsKey {
     $k = $Key.Key
     $ch = ''
     try { $ch = ([string]$Key.KeyChar).ToLowerInvariant() } catch { $ch = '' }
+    if ($k -eq [ConsoleKey]::F1 -or $ch -eq '?') { Show-KeyHelp; return }
     if ($k -eq [ConsoleKey]::Escape -or $ch -eq 'b' -or $ch -eq 'и') { Close-PlaylistsWindow; return }
     if ($k -eq [ConsoleKey]::UpArrow) { Move-PlaylistsCursor -1; return }
     if ($k -eq [ConsoleKey]::DownArrow) { Move-PlaylistsCursor 1; return }
@@ -9235,6 +9498,7 @@ function Draw-ListPanel {
                 $yaRange = "$count"
             }
             if ($yaPlTitle) { $caption = " Яндекс Музыка ($yaRange):  плейлист: $yaPlTitle" }
+            elseif ($script:YandexLikesLoaded -and -not $script:YandexQuery) { $caption = " Яндекс Музыка ($yaRange):  мне нравится" }
             else { $caption = " Яндекс Музыка ($yaRange):  запрос: $($script:YandexQuery)" }
             if ($script:YandexWaveActive) { $caption += '  [волна]' }
             Write-Cell 6 $caption 'DarkGray'
@@ -10578,6 +10842,8 @@ $script:YandexPlaylists = [System.Collections.Generic.List[object]]::new()
 $script:YandexPlaylistsLoaded = $false
 $script:YandexPlaylistsLoading = $false
 $script:YandexPlaylistsError = ''
+$script:YandexLikesLoaded = $false
+$script:YandexLikedList = $null
 $script:YandexUid = ''
 $script:YandexPlayingKey = ''
 $script:YandexCacheDir = Join-Path ([IO.Path]::GetTempPath()) 'PsRadioYandexCache'
@@ -10588,6 +10854,7 @@ $script:YandexReadmeFile = Join-Path $PSScriptRoot 'YANDEX-README.txt'
 $script:YandexOAuthBase = 'https://oauth.yandex.ru'
 if ($env:RADIO_YANDEX_OAUTH_BASE) { $script:YandexOAuthBase = [string]$env:RADIO_YANDEX_OAUTH_BASE }
 $script:YandexOAuthClientId = '23cabbbdc6cd418abb4b39c32c41195d'
+$script:YandexTokenAuthUrl = 'https://oauth.yandex.ru/authorize?response_type=token&client_id=c0ebe342af7d48fbbbfd0e84532a2b50'
 $script:YandexOAuthClientSecret = '53bc75238f0c4d08a118e51fe9203300'
 $script:YandexToken = ''
 $script:YandexRefreshToken = ''
@@ -10763,6 +11030,7 @@ try {
     elseif ($script:FolderWarning) { Set-Message $script:FolderWarning -DurationSeconds 8 -IsError }
 
     if ($script:Tab -eq 'vk') { Enter-VkTab }
+    elseif ($script:Tab -eq 'yandex') { Enter-YandexTab }
     $nextLibraryCheck = $loopSw.Elapsed.TotalSeconds + 3.0
 
     while (-not $script:QuitRequested) {
@@ -10775,16 +11043,28 @@ try {
         if ($script:Interactive) {
             try {
                 $guard = 0
+                $wheelDelta = 0
+                $wheelAlt = $false
                 while ($guard -lt 40) {
                     $ev = Get-ConsoleInputEvent
                     if ($null -eq $ev) { break }
                     $guard++
                     if ($ev.Kind -eq 'wheel') {
-                        Invoke-MouseWheel -Delta ([int]$ev.WheelDelta) -Alt ([bool]$ev.Alt)
+                        # Несколько событий колеса в одной пачке (терминал может присылать дельту 240 или пару событий на щелчок)
+                        # объединяем в один шаг прокрутки/громкости.
+                        $wheelDelta += [int]$ev.WheelDelta
+                        if ($ev.Alt) { $wheelAlt = $true }
                     } elseif ($ev.Kind -eq 'key') {
+                        if ($wheelDelta -ne 0) {
+                            Invoke-MouseWheel -Delta $wheelDelta -Alt $wheelAlt
+                            $wheelDelta = 0; $wheelAlt = $false
+                        }
                         Invoke-Key $ev.Key
                         if ($script:QuitRequested) { break }
                     }
+                }
+                if ($wheelDelta -ne 0 -and -not $script:QuitRequested) {
+                    Invoke-MouseWheel -Delta $wheelDelta -Alt $wheelAlt
                 }
             } catch {
                 $script:Interactive = $false
