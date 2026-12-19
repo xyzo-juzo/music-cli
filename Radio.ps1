@@ -50,16 +50,21 @@
     "3D-обложка" (вращающаяся на полные 360° квадратная карточка на прозрачном фоне,
     без звёзд и кольца; спереди - обложка, сзади - та же обложка в тёмном холодном тоне
     с рамкой и эмблемой-пластинкой, поэтому полный оборот 360° хорошо заметен; видна
-    толщина). Для "3D-обложка" и "пиксель-арт" текстура полноцветная 1024x1024 (24 бита
-    на пиксель, без палитры и дизеринга): высококачественное уменьшение/бикубика и
-    повышение резкости текстуры и готового кадра. Разрешение вывода выбирается
-    автоматически под терминал и шрифт: в Windows Terminal (Cascadia Mono) и в классической
-    консоли с установленным Cascadia Mono (шрифт переключается на время работы плеера и
-    возвращается при выходе) - точки Брайля 2x4 на знакоместо (до 128x128+ пикселей на
-    обложку, в 4 раза больше, чем полублоками; вывод на время работы переключается на UTF-8);
-    с RADIO_COVER_MODE=quad / RADIO_QUAD_BLOCKS=1 - квадранты 2x2; с RADIO_COVER_MODE=half
-    или на шрифтах без Брайля - безопасные полублоки ▀▄█. "ASCII" (обложка из цветных
-    символов, текстура 160x160, расширенная шкала из 28 символов) остаётся символьным стилем.
+    толщина), "арт" (квадратная обложка крупно, как настоящая картинка) и "ASCII"
+    (обложка из цветных символов, текстура 160x160, расширенная шкала из 28 символов).
+    В Windows Terminal 1.22+ стили "3D-обложка" и "арт" рисуются как настоящие пиксельные
+    картинки через Sixel: полноцветная текстура 1024x1024 (24 бита на пиксель, без палитры
+    и дизеринга, высококачественное уменьшение/бикубика и повышение резкости), адаптивная
+    палитра 256 цветов, HD-качество без символьной сетки; размер картинки подстраивается
+    под знакоместа терминала (RADIO_HD_ART=0 отключает HD-арт). Radio.cmd сам открывает
+    Windows Terminal, если он установлен (RADIO_NO_WT=1 - запуск в текущей консоли).
+    Если Sixel недоступен (классическая консоль, старый терминал), включается запасной
+    символьный режим: в Windows Terminal (Cascadia Mono) и в классической консоли с
+    установленным Cascadia Mono (шрифт переключается на время работы плеера и возвращается
+    при выходе) - точки Брайля 2x4 на знакоместо (до 128x128+ пикселей на обложку; вывод
+    на время работы переключается на UTF-8); с RADIO_COVER_MODE=quad / RADIO_QUAD_BLOCKS=1 -
+    квадранты 2x2; с RADIO_COVER_MODE=half или на шрифтах без Брайля - безопасные полублоки
+    ▀▄█. "ASCII" остаётся символьным стилем в любом терминале.
     В узком окне - обычный текстовый вид. Активная вкладка выделяется белым текстом.
 
     Клавиша L (или Д) включает режим текста песни: по центру сверху - большая чёткая
@@ -1052,9 +1057,9 @@ function Invoke-StartWave {
 function Invoke-CoverStyleToggle {
     $cur = [string]$script:CoverStyle
     if ($cur -eq '3d') {
-        $script:CoverStyle = 'pixel'
-        Set-Message 'Стиль обложки: пиксель-арт.' -DurationSeconds 2
-    } elseif ($cur -eq 'pixel') {
+        $script:CoverStyle = 'art'
+        Set-Message 'Стиль обложки: арт.' -DurationSeconds 2
+    } elseif ($cur -eq 'art' -or $cur -eq 'pixel') {
         $script:CoverStyle = 'ascii'
         Set-Message 'Стиль обложки: ASCII.' -DurationSeconds 2
     } else {
@@ -6497,6 +6502,271 @@ namespace PsRadio {
             UnsharpOutputDouble(cr, cg, cb, op, IW, PH, 0.55);
             return RowsFromBraille(cr, cg, cb, op, W, H);
         }
+
+        // ---------- HD-арт (Sixel): настоящие пиксельные обложки без символьной сетки ----------
+        public sealed class SixelPalette {
+            public int Count;
+            public byte[] R, G, B;
+            public ushort[] Lut;
+        }
+        private struct SixelBin { public int R, G, B, W; }
+
+        // Адаптивная палитра (256 цветов) по текстуре обложки: медианное разрезание 5-битной гистограммы RGB + LUT.
+        public static SixelPalette BuildSixelPalette(PixelArt art) {
+            int n = art.R.Length;
+            int[] hist = new int[32768];
+            for (int i = 0; i < n; i++) {
+                int bi = ((art.R[i] >> 3) << 10) | ((art.G[i] >> 3) << 5) | (art.B[i] >> 3);
+                hist[bi]++;
+            }
+            List<SixelBin> bins = new List<SixelBin>(4096);
+            for (int bi = 0; bi < 32768; bi++) {
+                if (hist[bi] == 0) continue;
+                SixelBin sb = new SixelBin();
+                sb.R = (bi >> 10) & 31; sb.G = (bi >> 5) & 31; sb.B = bi & 31; sb.W = hist[bi];
+                bins.Add(sb);
+            }
+            List<SixelBin[]> boxes = new List<SixelBin[]>();
+            boxes.Add(bins.ToArray());
+            while (boxes.Count < 256) {
+                int best = -1; double bestScore = 0; int bestCh = 0;
+                for (int k = 0; k < boxes.Count; k++) {
+                    SixelBin[] bx = boxes[k];
+                    if (bx.Length < 2) continue;
+                    int minR = 31, maxR = 0, minG = 31, maxG = 0, minB = 31, maxB = 0; long wt = 0;
+                    for (int j = 0; j < bx.Length; j++) {
+                        SixelBin b = bx[j];
+                        if (b.R < minR) minR = b.R; if (b.R > maxR) maxR = b.R;
+                        if (b.G < minG) minG = b.G; if (b.G > maxG) maxG = b.G;
+                        if (b.B < minB) minB = b.B; if (b.B > maxB) maxB = b.B;
+                        wt += b.W;
+                    }
+                    int rr = maxR - minR, rg = maxG - minG, rb = maxB - minB;
+                    int mr = Math.Max(rr, Math.Max(rg, rb));
+                    if (mr == 0) continue;
+                    double score = mr * Math.Sqrt((double)wt);
+                    if (score > bestScore) {
+                        bestScore = score; best = k;
+                        bestCh = (rr >= rg && rr >= rb) ? 0 : (rg >= rb ? 1 : 2);
+                    }
+                }
+                if (best < 0) break;
+                SixelBin[] box = boxes[best];
+                int ch = bestCh;
+                Array.Sort(box, (a, b) => ch == 0 ? a.R.CompareTo(b.R) : (ch == 1 ? a.G.CompareTo(b.G) : a.B.CompareTo(b.B)));
+                long total = 0; for (int j = 0; j < box.Length; j++) total += box[j].W;
+                long acc = 0; int cut = 1;
+                for (int j = 0; j < box.Length - 1; j++) { acc += box[j].W; cut = j + 1; if (acc * 2 >= total) break; }
+                if (cut < 1) cut = 1; if (cut > box.Length - 1) cut = box.Length - 1;
+                SixelBin[] left = new SixelBin[cut], right = new SixelBin[box.Length - cut];
+                Array.Copy(box, 0, left, 0, cut); Array.Copy(box, cut, right, 0, box.Length - cut);
+                boxes[best] = left; boxes.Add(right);
+            }
+            int pc = Math.Min(256, boxes.Count);
+            byte[] pr = new byte[pc], pg = new byte[pc], pb = new byte[pc];
+            for (int k = 0; k < pc; k++) {
+                SixelBin[] bx = boxes[k]; double sr = 0, sg = 0, sbv = 0; long sw = 0;
+                for (int j = 0; j < bx.Length; j++) {
+                    SixelBin b = bx[j]; long w = b.W;
+                    sr += (b.R * 8 + 4) * w; sg += (b.G * 8 + 4) * w; sbv += (b.B * 8 + 4) * w; sw += w;
+                }
+                pr[k] = ToByte(sr / sw); pg[k] = ToByte(sg / sw); pb[k] = ToByte(sbv / sw);
+            }
+            int[] p32r = new int[pc], p32g = new int[pc], p32b = new int[pc];
+            for (int k = 0; k < pc; k++) { p32r[k] = (pr[k] + 4) >> 3; p32g[k] = (pg[k] + 4) >> 3; p32b[k] = (pb[k] + 4) >> 3; }
+            ushort[] lut = new ushort[32768];
+            for (int bi = 0; bi < 32768; bi++) {
+                int br = (bi >> 10) & 31, bg = (bi >> 5) & 31, bb = bi & 31;
+                int bk = 0, bd = int.MaxValue;
+                for (int k = 0; k < pc; k++) {
+                    int dr = br - p32r[k], dg = bg - p32g[k], db = bb - p32b[k];
+                    int d = dr * dr * 30 + dg * dg * 59 + db * db * 11;
+                    if (d < bd) { bd = d; bk = k; }
+                }
+                lut[bi] = (ushort)bk;
+            }
+            SixelPalette p = new SixelPalette();
+            p.Count = pc; p.R = pr; p.G = pg; p.B = pb; p.Lut = lut;
+            return p;
+        }
+
+        private static int SixelMap(SixelPalette pal, double r, double g, double b) {
+            int ir = (int)Math.Round(r), ig = (int)Math.Round(g), ib = (int)Math.Round(b);
+            if (ir < 0) ir = 0; if (ir > 255) ir = 255;
+            if (ig < 0) ig = 0; if (ig > 255) ig = 255;
+            if (ib < 0) ib = 0; if (ib > 255) ib = 255;
+            return pal.Lut[((ir >> 3) << 10) | ((ig >> 3) << 5) | (ib >> 3)];
+        }
+
+        private static void SixelEmitRun(StringBuilder sb, int run, char ch) {
+            if (run <= 0) return;
+            if (run > 3) { sb.Append('!'); sb.Append(run); sb.Append(ch); }
+            else { for (int i = 0; i < run; i++) sb.Append(ch); }
+        }
+
+        private static string EncodeSixel(SixelPalette pal, int IW, int IH, double[] cr, double[] cg, double[] cb, bool[] op) {
+            short[] idx = new short[IW * IH];
+            for (int i = 0; i < idx.Length; i++) idx[i] = op[i] ? (short)SixelMap(pal, cr[i], cg[i], cb[i]) : (short)-1;
+            int pc = pal.Count;
+            StringBuilder sb = new StringBuilder(IW * IH / 3 + 4096);
+            sb.Append(ESC).Append("P0;1;0q\"1;1;").Append(IW).Append(';').Append(IH);
+            for (int k = 0; k < pc; k++) {
+                sb.Append('#').Append(k).Append(";2;");
+                sb.Append((int)Math.Round(pal.R[k] * 100.0 / 255.0)).Append(';');
+                sb.Append((int)Math.Round(pal.G[k] * 100.0 / 255.0)).Append(';');
+                sb.Append((int)Math.Round(pal.B[k] * 100.0 / 255.0));
+            }
+            byte[][] masks = new byte[pc][];
+            for (int k = 0; k < pc; k++) masks[k] = new byte[IW];
+            int[] present = new int[pc];
+            int[] stamp = new int[pc];
+            int bandNo = 0;
+            for (int y0 = 0; y0 < IH; y0 += 6) {
+                bandNo++;
+                int rows = Math.Min(6, IH - y0);
+                int np = 0;
+                for (int y = 0; y < rows; y++) {
+                    int ro = (y0 + y) * IW;
+                    for (int x = 0; x < IW; x++) {
+                        short k = idx[ro + x];
+                        if (k < 0) continue;
+                        if (stamp[k] != bandNo) { stamp[k] = bandNo; present[np++] = k; Array.Clear(masks[k], 0, IW); }
+                        masks[k][x] |= (byte)(1 << y);
+                    }
+                }
+                bool first = true;
+                for (int pi = 0; pi < np; pi++) {
+                    int k = present[pi];
+                    if (!first) sb.Append('$');
+                    first = false;
+                    sb.Append('#').Append(k);
+                    byte[] mk = masks[k];
+                    char prev = '\0'; int run = 0;
+                    for (int x = 0; x < IW; x++) {
+                        char ch = (char)(63 + mk[x]);
+                        if (ch == prev) run++;
+                        else { SixelEmitRun(sb, run, prev); prev = ch; run = 1; }
+                    }
+                    SixelEmitRun(sb, run, prev);
+                }
+                if (y0 + 6 < IH) sb.Append('-');
+            }
+            sb.Append(ESC).Append('\\');
+            return sb.ToString();
+        }
+
+        // Стиль "арт": квадратная HD-обложка (полноцветная текстура 1024x1024), вписанная в область.
+        public static string RenderArtSixel(SixelPalette pal, PixelArt art, int IW, int IH) {
+            if (IW < 8 || IH < 8) return null;
+            int n = IW * IH;
+            double[] cr = new double[n], cg = new double[n], cb = new double[n];
+            bool[] op = new bool[n];
+            int side = Math.Min(IW, IH);
+            int xo = (IW - side) / 2, yo = (IH - side) / 2;
+            int aw = art.Width, ah = art.Height;
+            for (int y = 0; y < side; y++) {
+                int sy0 = clampInt((int)Math.Floor(y * (double)ah / side), 0, ah - 1);
+                int sy1 = clampInt((int)Math.Ceiling((y + 1) * (double)ah / side), sy0 + 1, ah);
+                int ro = (yo + y) * IW + xo;
+                for (int x = 0; x < side; x++) {
+                    int sx0 = clampInt((int)Math.Floor(x * (double)aw / side), 0, aw - 1);
+                    int sx1 = clampInt((int)Math.Ceiling((x + 1) * (double)aw / side), sx0 + 1, aw);
+                    int sr = 0, sg = 0, sb = 0, cnt = 0;
+                    for (int yy = sy0; yy < sy1; yy++) {
+                        int rr = yy * aw;
+                        for (int xx = sx0; xx < sx1; xx++) { int ai = rr + xx; sr += art.R[ai]; sg += art.G[ai]; sb += art.B[ai]; cnt++; }
+                    }
+                    int o = ro + x;
+                    cr[o] = (double)sr / cnt; cg[o] = (double)sg / cnt; cb[o] = (double)sb / cnt; op[o] = true;
+                }
+            }
+            UnsharpOutputDouble(cr, cg, cb, op, IW, IH, 0.35);
+            return EncodeSixel(pal, IW, IH, cr, cg, cb, op);
+        }
+
+        // 3D-обложка в HD-арте: вращающаяся карточка с настоящей текстурой (без символьной сетки), фон прозрачный.
+        public static string RenderSlabSixel(SixelPalette pal, PixelArt art, int angleStep, int steps, int IW, int IH) {
+            if (IW < 8 || IH < 8) return null;
+            if (steps < 4) steps = 48;
+            int n = IW * IH;
+            double[] cr = new double[n], cg = new double[n], cb = new double[n];
+            bool[] op = new bool[n];
+            double cx = IW / 2.0, cy = IH / 2.0;
+            double S = Math.Min(IW, IH);
+            int st = ((angleStep % steps) + steps) % steps;
+            double theta = st * (2.0 * Math.PI / steps);
+            double c = Math.Cos(theta), s = Math.Sin(theta);
+            double ac = Math.Abs(c), asn = Math.Abs(s);
+            double Hf = S * 0.94;
+            double Wf = Hf * art.Width / (double)art.Height;
+            double D = Math.Max(S * 0.09, 2.0);
+            double fw = Wf * ac, strip = D * asn;
+            double tw = fw + strip;
+            double xL = cx - tw / 2.0;
+            double yT = cy - Hf / 2.0, yB = cy + Hf / 2.0;
+            int aw = art.Width, ah = art.Height;
+            int py0 = Math.Max(0, (int)Math.Floor(yT)), py1 = Math.Min(IH - 1, (int)Math.Ceiling(yB) - 1);
+            int ix0 = Math.Max(0, (int)Math.Floor(xL)), ix1 = Math.Min(IW - 1, (int)Math.Ceiling(xL + tw) - 1);
+            bool stripLeft = (s >= 0);
+            for (int y = py0; y <= py1; y++) {
+                double yc = y + 0.5;
+                if (yc < yT || yc >= yB) continue;
+                double v0 = (y - yT) / Hf, v1 = (y + 1.0 - yT) / Hf;
+                if (v0 < 0) v0 = 0; if (v1 > 1) v1 = 1;
+                int sy0 = clampInt((int)Math.Floor(v0 * ah), 0, ah - 1);
+                int sy1 = clampInt((int)Math.Ceiling(v1 * ah), sy0 + 1, ah);
+                for (int x = ix0; x <= ix1; x++) {
+                    double rel = (x + 0.5) - xL;
+                    if (rel < 0 || rel >= tw) continue;
+                    int o = y * IW + x;
+                    double face0 = stripLeft ? strip : 0.0;
+                    double face1 = face0 + fw;
+                    if (fw > 0.35 && rel >= face0 && rel < face1) {
+                        double u0 = (rel - 0.5 - face0) / fw, u1 = (rel + 0.5 - face0) / fw;
+                        if (u0 < 0) u0 = 0; if (u1 > 1) u1 = 1;
+                        int sx0 = clampInt((int)Math.Floor(u0 * aw), 0, aw - 1);
+                        int sx1 = clampInt((int)Math.Ceiling(u1 * aw), sx0 + 1, aw);
+                        int sr = 0, sg = 0, sb = 0, cnt = 0;
+                        for (int yy = sy0; yy < sy1; yy++) {
+                            int rr = yy * aw;
+                            for (int xx = sx0; xx < sx1; xx++) { int ai = rr + xx; sr += art.R[ai]; sg += art.G[ai]; sb += art.B[ai]; cnt++; }
+                        }
+                        double vv = (yc - yT) / Hf; if (vv < 0) vv = 0; if (vv > 1) vv = 1;
+                        double br0 = (double)sr / cnt, bg0 = (double)sg / cnt, bb0 = (double)sb / cnt;
+                        double shade = 0.72 + 0.28 * ac;
+                        double r0, g0, b0;
+                        if (c >= 0) {
+                            r0 = br0 * shade; g0 = bg0 * shade; b0 = bb0 * shade;
+                        } else {
+                            double sh2 = shade * 0.90;
+                            r0 = br0 * sh2 * 0.46; g0 = bg0 * sh2 * 0.50; b0 = bb0 * sh2 * 0.68;
+                            double ux = ((rel - face0) / fw) * Wf, uy = vv * Hf;
+                            double ed = Math.Min(Math.Min(ux, Wf - ux), Math.Min(uy, Hf - uy));
+                            double er, eg, eb;
+                            if (SampleBackEmblem(ux, uy, Wf, Hf, out er, out eg, out eb)) {
+                                r0 = er * shade; g0 = eg * shade; b0 = eb * shade;
+                            } else if (ed < 1.4) {
+                                r0 = 124 * shade; g0 = 120 * shade; b0 = 186 * shade;
+                            }
+                        }
+                        if (strip > 0.35) {
+                            double edgeDist = stripLeft ? (rel - strip) : (fw - rel);
+                            if (edgeDist >= 0 && edgeDist < 1.0) { r0 += 24; g0 += 24; b0 += 32; }
+                        }
+                        cr[o] = r0; cg[o] = g0; cb[o] = b0; op[o] = true;
+                    } else if (strip > 0.05 && rel >= (stripLeft ? 0.0 : fw) && rel < (stripLeft ? strip : tw)) {
+                        double kk = (rel - (stripLeft ? 0.0 : fw)) / strip;
+                        double toward = stripLeft ? kk : (1.0 - kk);
+                        double lum = 0.72 + 0.28 * toward;
+                        if (kk < 0.34) lum *= 0.86;
+                        double vv = 0.94 + 0.08 * (1.0 - (yc - yT) / Hf);
+                        cr[o] = 196 * lum * vv; cg[o] = 192 * lum * vv; cb[o] = 240 * lum * vv; op[o] = true;
+                    }
+                }
+            }
+            UnsharpOutputDouble(cr, cg, cb, op, IW, IH, 0.45);
+            return EncodeSixel(pal, IW, IH, cr, cg, cb, op);
+        }
     }
 }
 '@
@@ -7041,13 +7311,13 @@ function Test-CoverQuadBlocks {
     try { return ([string]$env:RADIO_QUAD_BLOCKS -eq '1') } catch { return $false }
 }
 function Get-CoverTexture {
-    # Текстура обложки: "pixel" и "3d" - полноцветная 1024x1024 максимального качества (24 бита, без палитры и дизеринга);
+    # Текстура обложки: "art" (и "3d") - полноцветная 1024x1024 максимального качества (24 бита, без палитры и дизеринга);
     # "ascii" - 160x160 с палитрой 64 цвета и дизерингом (так задумано для символьного стиля).
     param([string]$KeyBase, $Bmp, [string]$Kind)
     if (-not $script:CoverPixelCache) { $script:CoverPixelCache = @{} }
     $pk = "$KeyBase|$Kind|hq2"
     if ($script:CoverPixelCache.ContainsKey($pk)) { return $script:CoverPixelCache[$pk] }
-    if ($Kind -eq '3d' -or $Kind -eq 'pixel') { $art = [PsRadio.CoverRenderer]::MakeCoverArt($Bmp, 1024, 1024) }
+    if ($Kind -eq '3d' -or $Kind -eq 'art' -or $Kind -eq 'pixel') { $art = [PsRadio.CoverRenderer]::MakeCoverArt($Bmp, 1024, 1024) }
     elseif ($Kind -eq 'ascii') { $art = [PsRadio.CoverRenderer]::MakePixelArt($Bmp, 160, 64) }
     else { $art = [PsRadio.CoverRenderer]::MakeCoverArt($Bmp, 1024, 1024) }
     if ($script:CoverPixelCache.Count -gt 8) { $script:CoverPixelCache = @{} }
@@ -7067,7 +7337,7 @@ function Render-CoverSlabRows {
 }
 
 function Render-CoverPixelRows {
-    # Стиль "пиксель-арт": квадратная обложка на тёмном фоне.
+    # Стиль "арт" (запасной режим без Sixel): квадратная обложка на тёмном фоне.
     # Режимы: braille (2x4 точки на знакоместо - максимальное разрешение), quad (квадранты 2x2), half (полублоки ▀).
     param($Art, [int]$W, [int]$H)
     $mode = Get-CoverGlyphMode
@@ -7084,23 +7354,13 @@ function Render-CoverAsciiRows {
     return ,$rows
 }
 
-function Get-CoverDisplayRows {
-    param([int]$W, [int]$H, [string]$ForceStyle = '')
-    $info = Get-CoverInfo
-    $style = [string]$script:CoverStyle
-    if ($ForceStyle) { $style = [string]$ForceStyle }
-    if ($style -ne 'pixel' -and $style -ne 'ascii') { $style = '3d' }
-    $angle = 0
-    if ($style -eq '3d' -and ($script:State -eq 'playing' -or $script:State -eq 'paused') -and ($script:CurrentSource -eq 'music' -or $script:CurrentSource -eq 'vk' -or $script:CurrentSource -eq 'yandex')) {
-        try {
-            $pos = [double]$script:Wmp.controls.currentPosition
-            $angle = [int][Math]::Floor($pos * 6.0) % 48
-            if ($angle -lt 0) { $angle = 0 }
-        } catch { $angle = 0 }
-    }
+function Get-CoverArtwork {
     # 1. встроенная обложка / обложка по URL (VK)
     # 2. если её нет - поиск обложки в интернете (iTunes / Deezer)
     # 3. иначе - одна из обложек по умолчанию из папки Covers (или процедурная заглушка)
+    # Возвращает полноцветную текстуру для стиля "3d" / "art" / "ascii".
+    param([string]$Style)
+    $info = Get-CoverInfo
     $fbKey = ''
     if ($info.Kind -ne 'none') { $fbKey = [string]$info.Key }
     if ($info.Artist -or $info.Title) { $fbKey += '|' + [string]$info.Artist + '|' + [string]$info.Title }
@@ -7122,16 +7382,9 @@ function Get-CoverDisplayRows {
             $keyBase = [string]$ol.Key
         }
     }
-    $modeTag = ''
-    if ($style -ne 'ascii') {
-        $gm = Get-CoverGlyphMode
-        if ($gm -ne 'half') { $modeTag = '|m=' + $gm }
-    }
-    $ck = "$keyBase|$W|$H|$style|$angle$modeTag"
-    if ($script:CoverRenderCache.ContainsKey($ck)) { return ,$script:CoverRenderCache[$ck] }
     $bmp = $null
     $ownBmp = $false
-    $rows = $null
+    $art = $null
     try {
         if ($null -ne $bytes) {
             try {
@@ -7143,15 +7396,142 @@ function Get-CoverDisplayRows {
             } catch { $bmp = $null; $ownBmp = $false }
         }
         if ($null -eq $bmp) { $bmp = Get-FallbackCoverBitmap -Seed $info.Seed -Key $fbKey }
-        $art = Get-CoverTexture -KeyBase $keyBase -Bmp $bmp -Kind $style
-        if ($style -eq 'pixel') { $rows = Render-CoverPixelRows -Art $art -W $W -H $H }
-        elseif ($style -eq 'ascii') { $rows = Render-CoverAsciiRows -Art $art -W $W -H $H }
-        else { $rows = Render-CoverSlabRows -Art $art -W $W -H $H -AngleStep $angle }
+        $art = Get-CoverTexture -KeyBase $keyBase -Bmp $bmp -Kind $Style
     } catch {
-        $rows = $null
+        $art = $null
     } finally {
         if ($ownBmp -and $null -ne $bmp) { try { $bmp.Dispose() } catch { } }
     }
+    return @{ Ok = ($null -ne $art); KeyBase = $keyBase; Art = $art; Kind = $Style }
+}
+
+function Initialize-SixelArt {
+    # Проверяет поддержку Sixel (Windows Terminal 1.22+: DA1 содержит атрибут 4) и узнаёт размер знакоместа в пикселях
+    # (CSI 18t - размер в символах, CSI 14t - размер окна в пикселях). Без поддержки HD-арт выключается, остаётся Брайль/полублоки.
+    # RADIO_HD_ART=0 отключает HD-арт, RADIO_HD_ART=1 пробует включить даже вне Windows Terminal.
+    $script:SixelReady = $false
+    $script:CellW = 0.0
+    $script:CellH = 0.0
+    try {
+        if (-not $script:VtImages) { return }
+        $want = ''
+        try { $want = ([string]$env:RADIO_HD_ART).Trim().ToLowerInvariant() } catch { $want = '' }
+        if ($want -eq '0' -or $want -eq 'off') { return }
+        $inWt = $false
+        try { if ($env:WT_SESSION) { $inWt = $true } } catch { }
+        if (-not $inWt -and $want -ne '1') { return }
+        $esc = [string][char]27
+        try { [Console]::Write($esc + '[c' + $esc + '[18t' + $esc + '[14t') } catch { return }
+        $sb = New-Object System.Text.StringBuilder
+        $deadline = [DateTime]::UtcNow.AddMilliseconds(600)
+        $rows = 0; $cols = 0; $pxW = 0; $pxH = 0; $sixelDa = $false
+        while ([DateTime]::UtcNow -lt $deadline) {
+            while ([Console]::KeyAvailable) {
+                $k = [Console]::ReadKey($true)
+                [void]$sb.Append($k.KeyChar)
+            }
+            $s = $sb.ToString()
+            if ($s -match '\x1b\[\?([0-9;]+)c') {
+                $attrs = @($Matches[1] -split ';')
+                if ($attrs -contains '4') { $sixelDa = $true }
+            }
+            if ($s -match '\x1b\[8;(\d+);(\d+)t') { $rows = [int]$Matches[1]; $cols = [int]$Matches[2] }
+            if ($s -match '\x1b\[4;(\d+);(\d+)t') { $pxH = [int]$Matches[1]; $pxW = [int]$Matches[2] }
+            if ($sixelDa -and $rows -gt 0 -and $cols -gt 0 -and $pxW -gt 0 -and $pxH -gt 0) { break }
+            Start-Sleep -Milliseconds 15
+        }
+        if ($sixelDa -and $rows -gt 0 -and $cols -gt 0 -and $pxW -gt 0 -and $pxH -gt 0) {
+            $cw = $pxW / [double]$cols
+            $ch = $pxH / [double]$rows
+            if ($cw -ge 4.0 -and $cw -le 40.0 -and $ch -ge 8.0 -and $ch -le 80.0) {
+                $script:CellW = $cw
+                $script:CellH = $ch
+                $script:SixelReady = $true
+            }
+        }
+    } catch { $script:SixelReady = $false }
+}
+
+function Get-CoverHdFrame {
+    # HD-арт (Sixel) для стилей "3D-обложка" и "арт": настоящая пиксельная картинка без символьной сетки.
+    # Возвращает строку с DCS-последовательностью Sixel (или $null, если HD-арт недоступен / стиль ASCII).
+    param([int]$W, [int]$H, [string]$ForceStyle = '')
+    if (-not $script:SixelReady -or -not $script:VtImages) { return $null }
+    if ($W -lt 2 -or $H -lt 2) { return $null }
+    $style = [string]$script:CoverStyle
+    if ($ForceStyle) { $style = [string]$ForceStyle }
+    if ($style -eq 'pixel') { $style = 'art' }
+    if ($style -ne '3d' -and $style -ne 'art') { return $null }
+    $angle = 0
+    if ($style -eq '3d' -and ($script:State -eq 'playing' -or $script:State -eq 'paused') -and ($script:CurrentSource -eq 'music' -or $script:CurrentSource -eq 'vk' -or $script:CurrentSource -eq 'yandex')) {
+        try {
+            $pos = [double]$script:Wmp.controls.currentPosition
+            $angle = [int][Math]::Floor($pos * 6.0) % 48
+            if ($angle -lt 0) { $angle = 0 }
+        } catch { $angle = 0 }
+    }
+    $info = $null
+    try { $info = Get-CoverArtwork -Style $style } catch { $info = $null }
+    if ($null -eq $info -or -not $info.Ok) { return $null }
+    $iw = [int][Math]::Round($W * $script:CellW)
+    $ih = [int][Math]::Round($H * $script:CellH)
+    if ($iw -lt 16 -or $ih -lt 16 -or $iw -gt 2000 -or $ih -gt 1400) { return $null }
+    $ck = "$($info.KeyBase)|$style|$W|$H|$iw|$ih|$angle"
+    if (-not $script:CoverSixelCache) { $script:CoverSixelCache = @{} }
+    if ($script:CoverSixelCache.ContainsKey($ck)) { return $script:CoverSixelCache[$ck] }
+    if (-not $script:CoverSixelPaletteCache) { $script:CoverSixelPaletteCache = @{} }
+    $pk = "$($info.KeyBase)|$($info.Kind)|hq2"
+    $pal = $null
+    if ($script:CoverSixelPaletteCache.ContainsKey($pk)) { $pal = $script:CoverSixelPaletteCache[$pk] }
+    if ($null -eq $pal) {
+        try { $pal = [PsRadio.CoverRenderer]::BuildSixelPalette($info.Art) } catch { $pal = $null }
+        if ($null -eq $pal) { return $null }
+        if ($script:CoverSixelPaletteCache.Count -gt 24) { $script:CoverSixelPaletteCache = @{} }
+        $script:CoverSixelPaletteCache[$pk] = $pal
+    }
+    $dcs = $null
+    try {
+        if ($style -eq '3d') { $dcs = [PsRadio.CoverRenderer]::RenderSlabSixel($pal, $info.Art, $angle, 48, $iw, $ih) }
+        else { $dcs = [PsRadio.CoverRenderer]::RenderArtSixel($pal, $info.Art, $iw, $ih) }
+    } catch { $dcs = $null }
+    if (-not $dcs) { return $null }
+    if ($script:CoverSixelCache.Count -gt 8) { $script:CoverSixelCache = @{} }
+    $script:CoverSixelCache[$ck] = $dcs
+    return $dcs
+}
+
+function Get-CoverDisplayRows {
+    param([int]$W, [int]$H, [string]$ForceStyle = '')
+    $style = [string]$script:CoverStyle
+    if ($ForceStyle) { $style = [string]$ForceStyle }
+    if ($style -eq 'pixel') { $style = 'art' }
+    if ($style -ne 'art' -and $style -ne 'ascii') { $style = '3d' }
+    $angle = 0
+    if ($style -eq '3d' -and ($script:State -eq 'playing' -or $script:State -eq 'paused') -and ($script:CurrentSource -eq 'music' -or $script:CurrentSource -eq 'vk' -or $script:CurrentSource -eq 'yandex')) {
+        try {
+            $pos = [double]$script:Wmp.controls.currentPosition
+            $angle = [int][Math]::Floor($pos * 6.0) % 48
+            if ($angle -lt 0) { $angle = 0 }
+        } catch { $angle = 0 }
+    }
+    $artInfo = $null
+    try { $artInfo = Get-CoverArtwork -Style $style } catch { $artInfo = $null }
+    if ($null -eq $artInfo -or -not $artInfo.Ok) { return $null }
+    $keyBase = [string]$artInfo.KeyBase
+    $art = $artInfo.Art
+    $modeTag = ''
+    if ($style -ne 'ascii') {
+        $gm = Get-CoverGlyphMode
+        if ($gm -ne 'half') { $modeTag = '|m=' + $gm }
+    }
+    $ck = "$keyBase|$W|$H|$style|$angle$modeTag"
+    if ($script:CoverRenderCache.ContainsKey($ck)) { return ,$script:CoverRenderCache[$ck] }
+    $rows = $null
+    try {
+        if ($style -eq 'art') { $rows = Render-CoverPixelRows -Art $art -W $W -H $H }
+        elseif ($style -eq 'ascii') { $rows = Render-CoverAsciiRows -Art $art -W $W -H $H }
+        else { $rows = Render-CoverSlabRows -Art $art -W $W -H $H -AngleStep $angle }
+    } catch { $rows = $null }
     if ($null -eq $rows) { return $null }
     if ($script:CoverRenderCache.Count -gt 200) { $script:CoverRenderCache = @{} }
     $script:CoverRenderCache[$ck] = $rows
@@ -7200,10 +7580,24 @@ function Draw-LeftPanel {
     $cw = [Math]::Min($lw, 2 * $ch)
     $cxp = [int][Math]::Floor(($lw - $cw) / 2)
     $ansiRows = $null
+    $hdFrame = $null
     if ($script:VtImages) {
-        try { $ansiRows = Get-CoverDisplayRows -W $cw -H $ch } catch { $ansiRows = $null }
+        try { $hdFrame = Get-CoverHdFrame -W $cw -H $ch } catch { $hdFrame = $null }
+        if ($null -eq $hdFrame) {
+            try { $ansiRows = Get-CoverDisplayRows -W $cw -H $ch } catch { $ansiRows = $null }
+        }
     }
-    if ($ansiRows) {
+    if ($hdFrame) {
+        $blankRow = ' ' * $lw
+        for ($i = 0; $i -lt $ch; $i++) {
+            try { [Console]::SetCursorPosition($script:DrawX, 2 + $i); [Console]::Write($blankRow) } catch { }
+        }
+        try {
+            [Console]::SetCursorPosition($script:DrawX + $cxp, 2)
+            [Console]::Write($hdFrame)
+            [Console]::ResetColor()
+        } catch { }
+    } elseif ($ansiRows) {
         $padL = ' ' * $cxp
         $padR = ' ' * ($lw - $cxp - $cw)
         for ($i = 0; $i -lt $ch; $i++) {
@@ -7294,7 +7688,7 @@ function Draw-LeftPanel {
     $styleRow = $timeRow + 1
     $styleName = '3D-обложка'
     $csName = [string]$script:CoverStyle
-    if ($csName -eq 'pixel') { $styleName = 'пиксель-арт' }
+    if ($csName -eq 'art' -or $csName -eq 'pixel') { $styleName = 'арт' }
     elseif ($csName -eq 'ascii') { $styleName = 'ASCII' }
     Write-Cell $styleRow (' обложка: ' + $styleName + ' (C)') 'DarkGray'
     for ($rr = $styleRow + 1; $rr -le $H - 5; $rr++) { Write-Cell $rr '' 'Gray' }
@@ -8759,25 +9153,41 @@ function Draw-LyricsScreen {
     $curIdx = Get-CurrentLyricIndex -Lyrics $ly -Pos $pos
     $lay = Get-LyricsLayout -W $w -H $h
     $coverRows = $null
+    $hdFrame = $null
     if ($script:VtImages) {
-        try { $coverRows = Get-CoverDisplayRows -W $lay.Cw -H $lay.Ch -ForceStyle '3d' } catch { $coverRows = $null }
+        try { $hdFrame = Get-CoverHdFrame -W $lay.Cw -H $lay.Ch -ForceStyle '3d' } catch { $hdFrame = $null }
+        if ($null -eq $hdFrame) {
+            try { $coverRows = Get-CoverDisplayRows -W $lay.Cw -H $lay.Ch -ForceStyle '3d' } catch { $coverRows = $null }
+        }
     }
-    $hasCover = ($null -ne $coverRows)
+    $hasCover = ($null -ne $hdFrame -or $null -ne $coverRows)
     # Заголовок
     Draw-LyricsTitleRow -W $w
     Write-Cell 1 '' 'Gray'
     if ($hasCover) {
         $cxp = [int][Math]::Floor(($w - $lay.Cw) / 2)
-        $padL = ' ' * $cxp
-        $padR = ' ' * ($w - $cxp - $lay.Cw)
-        for ($i = 0; $i -lt $lay.Ch; $i++) {
-            if ($i -ge $coverRows.Count) { break }
+        if ($hdFrame) {
+            $blankRow = ' ' * $w
+            for ($i = 0; $i -lt $lay.Ch; $i++) {
+                try { [Console]::SetCursorPosition(0, $lay.CoverTop + $i); [Console]::Write($blankRow) } catch { }
+            }
             try {
-                [Console]::SetCursorPosition(0, $lay.CoverTop + $i)
-                [Console]::Write($padL + $coverRows[$i] + $padR)
+                [Console]::SetCursorPosition($cxp, $lay.CoverTop)
+                [Console]::Write($hdFrame)
+                [Console]::ResetColor()
             } catch { }
+        } else {
+            $padL = ' ' * $cxp
+            $padR = ' ' * ($w - $cxp - $lay.Cw)
+            for ($i = 0; $i -lt $lay.Ch; $i++) {
+                if ($i -ge $coverRows.Count) { break }
+                try {
+                    [Console]::SetCursorPosition(0, $lay.CoverTop + $i)
+                    [Console]::Write($padL + $coverRows[$i] + $padR)
+                } catch { }
+            }
+            try { [Console]::ResetColor() } catch { }
         }
-        try { [Console]::ResetColor() } catch { }
         Write-Cell ($lay.CoverTop + $lay.Ch) '' 'Gray'
         $lyrTop = $lay.LyrTop
     } else {
@@ -8832,9 +9242,23 @@ function Draw-LyricsAnim {
         if ($tickC -lt 0) { $tickC = 0 }
         if ($tickC -ne $script:LyricsLastCoverTick) {
             $rows = $null
-            try { $rows = Get-CoverDisplayRows -W $lay.Cw -H $lay.Ch -ForceStyle '3d' } catch { $rows = $null }
-            if ($rows) {
-                $cxp = [int][Math]::Floor(($w - $lay.Cw) / 2)
+            $hdFrame = $null
+            try { $hdFrame = Get-CoverHdFrame -W $lay.Cw -H $lay.Ch -ForceStyle '3d' } catch { $hdFrame = $null }
+            if (-not $hdFrame) {
+                try { $rows = Get-CoverDisplayRows -W $lay.Cw -H $lay.Ch -ForceStyle '3d' } catch { $rows = $null }
+            }
+            $cxp = [int][Math]::Floor(($w - $lay.Cw) / 2)
+            if ($hdFrame) {
+                $blankRow = ' ' * $w
+                for ($i = 0; $i -lt $lay.Ch; $i++) {
+                    try { [Console]::SetCursorPosition(0, $lay.CoverTop + $i); [Console]::Write($blankRow) } catch { }
+                }
+                try {
+                    [Console]::SetCursorPosition($cxp, $lay.CoverTop)
+                    [Console]::Write($hdFrame)
+                    [Console]::ResetColor()
+                } catch { }
+            } elseif ($rows) {
                 $padL = ' ' * $cxp
                 $padR = ' ' * ($w - $cxp - $lay.Cw)
                 for ($i = 0; $i -lt $lay.Ch; $i++) {
@@ -8927,6 +9351,19 @@ function Draw-CoverFrame {
         if ($ch -lt 4) { $ch = 4 }
         $cw = [Math]::Min($lp, 2 * $ch)
         $cxp = [int][Math]::Floor(($lp - $cw) / 2)
+        $hdFrame = $null
+        try { $hdFrame = Get-CoverHdFrame -W $cw -H $ch } catch { $hdFrame = $null }
+        if ($hdFrame) {
+            $blankRow = ' ' * $lp
+            for ($i = 0; $i -lt $ch; $i++) {
+                [Console]::SetCursorPosition(0, 2 + $i)
+                [Console]::Write($blankRow)
+            }
+            [Console]::SetCursorPosition($cxp, 2)
+            [Console]::Write($hdFrame)
+            try { [Console]::ResetColor() } catch { }
+            return
+        }
         $rows = Get-CoverDisplayRows -W $cw -H $ch
         if ($null -eq $rows) { return }
         $padL = ' ' * $cxp
@@ -9195,6 +9632,11 @@ $script:CoverArtReady = $false
 $script:CoverBytesCache = @{}
 $script:CoverRenderCache = @{}
 $script:CoverPixelCache = @{}
+$script:SixelReady = $false
+$script:CellW = 0.0
+$script:CellH = 0.0
+$script:CoverSixelCache = @{}
+$script:CoverSixelPaletteCache = @{}
 $script:CoverPlaceholderCache = @{}
 $script:CoverTagCache = @{}
 $script:CoverOnlineMem = @{}
@@ -9453,11 +9895,12 @@ if ($script:Interactive) {
 }
 if ($script:UseUi) {
     Initialize-ConsoleVt
+    try { Initialize-SixelArt } catch { }
     Initialize-CoverArt
     try { Initialize-CoverGlyphMode } catch { }
     try {
         $gmInit = Get-CoverGlyphMode
-        if ($gmInit -eq 'braille' -or $gmInit -eq 'quad') {
+        if ($gmInit -eq 'braille' -or $gmInit -eq 'quad' -or $script:SixelReady) {
             # UTF-8 на вывод: обложки рисуются символами Брайля (U+2800..U+28FF) или квадрантами, которых нет в CP866.
             $script:OrigOutputEncoding = [Console]::OutputEncoding
             [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
