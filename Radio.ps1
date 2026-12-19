@@ -63,7 +63,11 @@
     подстраивается под знакоместа терминала (RADIO_HD_ART=0 отключает HD-арт). Кадры HD-арта
     непрозрачные (фон = цвет терминала), поэтому при вращении и анимации новый кадр заменяет
     старый без очистки и мерцания. Radio.cmd сам открывает Windows Terminal, если он
-    установлен (RADIO_NO_WT=0 - запуск в текущей консоли).
+    установлен (RADIO_NO_WT=1 - запуск в текущей консоли). Кнопка Radio (Radio.vbs рядом
+    со скриптом или ярлык Radio.lnk) запускает Radio.ps1 -Launch: скрытый PowerShell сам
+    находит Windows Terminal (wt.exe в PATH или в %LOCALAPPDATA%\Microsoft\WindowsApps)
+    и открывает плеер в нём, а если wt.exe недоступен - открывает обычное окно PowerShell
+    с плеером (без cmd и без ошибок с путём wt.exe).
     Если Sixel недоступен (классическая консоль, старый терминал), включается запасной
     символьный режим: в Windows Terminal (Cascadia Mono) и в классической консоли с
     установленным Cascadia Mono (шрифт переключается на время работы плеера и возвращается
@@ -165,8 +169,54 @@ param(
 
     [switch]$NoUi,
 
-    [switch]$NoReconnect
+    [switch]$NoReconnect,
+
+    [switch]$Launch
 )
+
+# -Launch: режим кнопки запуска (Radio.vbs / ярлык Radio.lnk). Скрытый процесс PowerShell сам находит Windows Terminal
+# (wt.exe в PATH или в %LOCALAPPDATA%\Microsoft\WindowsApps) и открывает плеер в нём (PowerShell напрямую, без cmd);
+# если Windows Terminal не найден или не запустился - открывает обычное окно PowerShell с плеером. Ошибок с путём wt.exe нет.
+if ($Launch) {
+    $scriptPath = $PSCommandPath
+    $scriptDir = Split-Path -Parent $scriptPath
+    $fwd = ''
+    foreach ($name in $PSBoundParameters.Keys) {
+        if ($name -eq 'Launch') { continue }
+        $val = $PSBoundParameters[$name]
+        if ($val -is [switch]) { if ($val.IsPresent) { $fwd += ' -' + $name } }
+        else { $fwd += ' -' + $name + ' "' + ([string]$val -replace '"', '\"') + '"' }
+    }
+    $psExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    if (-not (Test-Path -LiteralPath $psExe)) { $psExe = 'powershell.exe' }
+    $noWt = $false
+    try { if ([string]$env:RADIO_NO_WT -eq '1') { $noWt = $true } } catch { }
+    $wtExe = $null
+    if (-not $noWt) {
+        $cands = New-Object System.Collections.Generic.List[string]
+        try {
+            $cmd = Get-Command wt.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($cmd -and $cmd.Source) { $cands.Add([string]$cmd.Source) }
+        } catch { }
+        try { if ($env:LOCALAPPDATA) { $cands.Add((Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps\wt.exe')) } } catch { }
+        foreach ($c in $cands) {
+            try { if ($c -and (Test-Path -LiteralPath $c -PathType Leaf)) { $wtExe = $c; break } } catch { }
+        }
+    }
+    $started = $false
+    if ($wtExe) {
+        $wtArgs = '-w -1 new-tab -d "' + $scriptDir + '" powershell.exe -NoLogo -NoProfile -STA -ExecutionPolicy Bypass -File "' + $scriptPath + '"' + $fwd
+        try {
+            Start-Process -FilePath $wtExe -ArgumentList $wtArgs -WorkingDirectory $scriptDir -WindowStyle Normal -ErrorAction Stop
+            $started = $true
+        } catch { $started = $false }
+    }
+    if (-not $started) {
+        $psArgs = '-NoLogo -NoProfile -STA -ExecutionPolicy Bypass -File "' + $scriptPath + '"' + $fwd
+        try { Start-Process -FilePath $psExe -ArgumentList $psArgs -WorkingDirectory $scriptDir -WindowStyle Normal -ErrorAction Stop } catch { }
+    }
+    exit 0
+}
 
 # PowerShell 7 по умолчанию работает в MTA, а COM-объекту Windows Media Player нужен STA.
 if ([System.Threading.Thread]::CurrentThread.GetApartmentState() -ne [System.Threading.ApartmentState]::STA) {
