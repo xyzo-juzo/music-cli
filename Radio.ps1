@@ -50,13 +50,16 @@
     "3D-обложка" (вращающаяся на полные 360° квадратная карточка на прозрачном фоне,
     без звёзд и кольца; спереди - обложка, сзади - та же обложка в тёмном холодном тоне
     с рамкой и эмблемой-пластинкой, поэтому полный оборот 360° хорошо заметен; видна
-    толщина; рисуется полублоками ▀▄█, которые есть в любом консольном шрифте; при
-    переменной окружения RADIO_QUAD_BLOCKS=1 включается режим с квадрантами 2x2 - для
-    шрифтов, где есть глифы квадрантов), "пиксель-арт" (квадратная обложка во весь блок)
-    и "ASCII" (обложка из цветных символов, текстура 160x160, расширенная шкала из 28
-    символов). Для "3D-обложка" и "пиксель-арт" текстура полноцветная 1024x1024 (24 бита
+    толщина). Для "3D-обложка" и "пиксель-арт" текстура полноцветная 1024x1024 (24 бита
     на пиксель, без палитры и дизеринга): высококачественное уменьшение/бикубика и
-    повышение резкости текстуры и готового кадра - картинки максимально чёткие.
+    повышение резкости текстуры и готового кадра. Разрешение вывода выбирается
+    автоматически под терминал и шрифт: в Windows Terminal (Cascadia Mono) и в классической
+    консоли с установленным Cascadia Mono (шрифт переключается на время работы плеера и
+    возвращается при выходе) - точки Брайля 2x4 на знакоместо (до 128x128+ пикселей на
+    обложку, в 4 раза больше, чем полублоками; вывод на время работы переключается на UTF-8);
+    с RADIO_COVER_MODE=quad / RADIO_QUAD_BLOCKS=1 - квадранты 2x2; с RADIO_COVER_MODE=half
+    или на шрифтах без Брайля - безопасные полублоки ▀▄█. "ASCII" (обложка из цветных
+    символов, текстура 160x160, расширенная шкала из 28 символов) остаётся символьным стилем.
     В узком окне - обычный текстовый вид. Активная вкладка выделяется белым текстом.
 
     Клавиша L (или Д) включает режим текста песни: по центру сверху - большая чёткая
@@ -6278,7 +6281,223 @@ namespace PsRadio {
             }
             UnsharpOutputDouble(cr, cg, cb, op, IW, PH, 0.60);
             return RowsFromQuadrants(cr, cg, cb, op, W, H);
-        }    }
+        }
+
+        // ---------- максимальное разрешение: шрифт Брайля 2x4 точки на знакоместо (128x128 пикселей в блоке 64x32 и больше) ----------
+        private static readonly int[] BRAILLE_BIT = new int[] { 0, 3, 1, 4, 2, 5, 6, 7 };
+
+        // Сборка строк из точек Брайля (U+2800 + маска). Ровные ячейки - сплошной блок █, контрастные - две группы точек
+        // (яркие точки цветом символа, тёмные - фоном ячейки), на краю плитки фон прозрачный.
+        private static string[] RowsFromBraille(double[] cr, double[] cg, double[] cb, bool[] op, int W, int H) {
+            int IW = W * 2;
+            string[] rows = new string[H];
+            StringBuilder sb = new StringBuilder(W * 72);
+            double[] lum = new double[8], pr = new double[8], pg = new double[8], pb = new double[8];
+            for (int cy = 0; cy < H; cy++) {
+                sb.Length = 0;
+                for (int cx = 0; cx < W; cx++) {
+                    int opaqueMask = 0; int cnt = 0;
+                    double sumR = 0, sumG = 0, sumB = 0;
+                    double maxL = -1.0, minL = 400.0;
+                    for (int qy = 0; qy < 4; qy++) {
+                        int rowBase = (cy * 4 + qy) * IW + cx * 2;
+                        for (int qx = 0; qx < 2; qx++) {
+                            int q = qy * 2 + qx;
+                            int idx = rowBase + qx;
+                            if (op[idx]) {
+                                opaqueMask |= (1 << BRAILLE_BIT[q]);
+                                double r = cr[idx], g = cg[idx], b = cb[idx];
+                                pr[q] = r; pg[q] = g; pb[q] = b;
+                                sumR += r; sumG += g; sumB += b; cnt++;
+                                double l = 0.299 * r + 0.587 * g + 0.114 * b;
+                                lum[q] = l; if (l > maxL) maxL = l; if (l < minL) minL = l;
+                            }
+                        }
+                    }
+                    if (cnt == 0) { sb.Append(ESC).Append("[0m "); continue; }
+                    if (cnt < 8) {
+                        // край плитки: рисуем только непрозрачные точки, фон прозрачный
+                        sb.Append(ESC).Append("[38;2;").Append(ToByte(sumR / cnt)).Append(';').Append(ToByte(sumG / cnt)).Append(';').Append(ToByte(sumB / cnt)).Append('m');
+                        sb.Append(ESC).Append("[49m").Append((char)(0x2800 + opaqueMask));
+                        continue;
+                    }
+                    double mr = sumR / 8.0, mg = sumG / 8.0, mb = sumB / 8.0;
+                    if (maxL - minL < 14.0) {
+                        // ровный участок: сплошной цвет ячейки (без «точечных» промежутков)
+                        sb.Append(ESC).Append("[38;2;").Append(ToByte(mr)).Append(';').Append(ToByte(mg)).Append(';').Append(ToByte(mb)).Append('m');
+                        sb.Append(ESC).Append("[49m").Append((char)0x2588);
+                        continue;
+                    }
+                    double meanL = (maxL + minL) * 0.5;
+                    int onMask = 0; double onR = 0, onG = 0, onB = 0; int onN = 0; double offR = 0, offG = 0, offB = 0; int offN = 0;
+                    for (int q = 0; q < 8; q++) {
+                        if (lum[q] >= meanL) { onMask |= (1 << BRAILLE_BIT[q]); onR += pr[q]; onG += pg[q]; onB += pb[q]; onN++; }
+                        else { offR += pr[q]; offG += pg[q]; offB += pb[q]; offN++; }
+                    }
+                    if (onN == 0 || offN == 0) {
+                        sb.Append(ESC).Append("[38;2;").Append(ToByte(mr)).Append(';').Append(ToByte(mg)).Append(';').Append(ToByte(mb)).Append('m');
+                        sb.Append(ESC).Append("[49m").Append((char)0x2588);
+                        continue;
+                    }
+                    sb.Append(ESC).Append("[38;2;").Append(ToByte(onR / onN)).Append(';').Append(ToByte(onG / onN)).Append(';').Append(ToByte(onB / onN)).Append('m');
+                    sb.Append(ESC).Append("[48;2;").Append(ToByte(offR / offN)).Append(';').Append(ToByte(offG / offN)).Append(';').Append(ToByte(offB / offN)).Append('m');
+                    sb.Append((char)(0x2800 + onMask));
+                }
+                sb.Append(ESC).Append("[0m");
+                rows[cy] = sb.ToString();
+            }
+            return rows;
+        }
+
+        // Стиль "пиксель-арт" в максимальном разрешении: 2x4 точки Брайля на знакоместо (128x128 пикселей в блоке 64x32).
+        public static string[] RenderPixelBraille(PixelArt art, int W, int H) {
+            int IW = W * 2, PH = H * 4;
+            double[] cr = new double[IW * PH], cg = new double[IW * PH], cb = new double[IW * PH];
+            bool[] op = new bool[IW * PH];
+            for (int y = 0; y < PH; y++) {
+                double t = y / (double)Math.Max(1, PH - 1);
+                double bgR = 9 - 5 * t, bgG = 9 - 5 * t, bgB = 19 - 9 * t;
+                for (int x = 0; x < IW; x++) { int o = y * IW + x; cr[o] = bgR; cg[o] = bgG; cb[o] = bgB; op[o] = true; }
+            }
+            int S = Math.Min(IW, PH);
+            int x0 = (IW - S) / 2, y0 = (PH - S) / 2;
+            int aw = art.Width, ah = art.Height;
+            for (int y = 0; y < S; y++) {
+                int sy0 = y * ah / S; int sy1 = (y + 1) * ah / S; if (sy1 <= sy0) sy1 = sy0 + 1; if (sy1 > ah) sy1 = ah;
+                for (int x = 0; x < S; x++) {
+                    int sx0 = x * aw / S; int sx1 = (x + 1) * aw / S; if (sx1 <= sx0) sx1 = sx0 + 1; if (sx1 > aw) sx1 = aw;
+                    int sr = 0, sg = 0, sb = 0, cnt = 0;
+                    for (int yy = sy0; yy < sy1; yy++) {
+                        int row = yy * aw;
+                        for (int xx = sx0; xx < sx1; xx++) { int ai = row + xx; sr += art.R[ai]; sg += art.G[ai]; sb += art.B[ai]; cnt++; }
+                    }
+                    double r = (double)sr / cnt, g = (double)sg / cnt, b = (double)sb / cnt;
+                    bool border = (x == 0 || y == 0 || x == S - 1 || y == S - 1);
+                    if (border) { r = r * 0.62 + 16; g = g * 0.62 + 16; b = b * 0.62 + 38; }
+                    int o = (y0 + y) * IW + (x0 + x);
+                    cr[o] = r; cg[o] = g; cb[o] = b;
+                }
+            }
+            UnsharpOutputDouble(cr, cg, cb, op, IW, PH, 0.55);
+            return RowsFromBraille(cr, cg, cb, op, W, H);
+        }
+
+        // Стиль "пиксель-арт" с квадрантами 2x2 на знакоместо (RADIO_COVER_MODE=quad): 128x64 пикселя в блоке 64x32.
+        public static string[] RenderPixelQuad(PixelArt art, int W, int H) {
+            int IW = W * 2, PH = H * 2;
+            double[] cr = new double[IW * PH], cg = new double[IW * PH], cb = new double[IW * PH];
+            bool[] op = new bool[IW * PH];
+            for (int y = 0; y < PH; y++) {
+                double t = y / (double)Math.Max(1, PH - 1);
+                double bgR = 9 - 5 * t, bgG = 9 - 5 * t, bgB = 19 - 9 * t;
+                for (int x = 0; x < IW; x++) { int o = y * IW + x; cr[o] = bgR; cg[o] = bgG; cb[o] = bgB; op[o] = true; }
+            }
+            int S = Math.Min(IW, PH);
+            int x0 = (IW - S) / 2, y0 = (PH - S) / 2;
+            int aw = art.Width, ah = art.Height;
+            for (int y = 0; y < S; y++) {
+                int sy0 = y * ah / S; int sy1 = (y + 1) * ah / S; if (sy1 <= sy0) sy1 = sy0 + 1; if (sy1 > ah) sy1 = ah;
+                for (int x = 0; x < S; x++) {
+                    int sx0 = x * aw / S; int sx1 = (x + 1) * aw / S; if (sx1 <= sx0) sx1 = sx0 + 1; if (sx1 > aw) sx1 = aw;
+                    int sr = 0, sg = 0, sb = 0, cnt = 0;
+                    for (int yy = sy0; yy < sy1; yy++) {
+                        int row = yy * aw;
+                        for (int xx = sx0; xx < sx1; xx++) { int ai = row + xx; sr += art.R[ai]; sg += art.G[ai]; sb += art.B[ai]; cnt++; }
+                    }
+                    double r = (double)sr / cnt, g = (double)sg / cnt, b = (double)sb / cnt;
+                    bool border = (x == 0 || y == 0 || x == S - 1 || y == S - 1);
+                    if (border) { r = r * 0.62 + 16; g = g * 0.62 + 16; b = b * 0.62 + 38; }
+                    int o = (y0 + y) * IW + (x0 + x);
+                    cr[o] = r; cg[o] = g; cb[o] = b;
+                }
+            }
+            UnsharpOutputDouble(cr, cg, cb, op, IW, PH, 0.55);
+            return RowsFromQuadrants(cr, cg, cb, op, W, H);
+        }
+
+        // 3D-обложка в максимальном разрешении: точки Брайля 2x4 на знакоместо (карточка ~120x120 пикселей в блоке 64x32).
+        public static string[] RenderSlabBraille(PixelArt art, int W, int H, int angleStep, int steps) {
+            if (steps < 4) steps = 48;
+            int IW = W * 2, PH = H * 4;
+            double[] cr = new double[IW * PH], cg = new double[IW * PH], cb = new double[IW * PH];
+            bool[] op = new bool[IW * PH];
+            double cx = IW / 2.0, cy = PH / 2.0;
+            double S = Math.Min(IW, PH);
+            int st = ((angleStep % steps) + steps) % steps;
+            double theta = st * (2.0 * Math.PI / steps);
+            double c = Math.Cos(theta), s = Math.Sin(theta);
+            double ac = Math.Abs(c), asn = Math.Abs(s);
+            double Hf = S * 0.94;
+            double Wf = Hf * art.Width / (double)art.Height;
+            double D = Math.Max(S * 0.09, 2.0);
+            double fw = Wf * ac, strip = D * asn;
+            double tw = fw + strip;
+            double xL = cx - tw / 2.0;
+            double yT = cy - Hf / 2.0, yB = cy + Hf / 2.0;
+            int aw = art.Width, ah = art.Height;
+            int py0 = Math.Max(0, (int)Math.Floor(yT)), py1 = Math.Min(PH - 1, (int)Math.Ceiling(yB) - 1);
+            int px0 = Math.Max(0, (int)Math.Floor(xL)), px1 = Math.Min(IW - 1, (int)Math.Ceiling(xL + tw) - 1);
+            bool stripLeft = (s >= 0);
+            for (int y = py0; y <= py1; y++) {
+                double yc = y + 0.5;
+                if (yc < yT || yc >= yB) continue;
+                double v0 = (y - yT) / Hf, v1 = (y + 1.0 - yT) / Hf;
+                if (v0 < 0) v0 = 0; if (v1 > 1) v1 = 1;
+                int sy0 = clampInt((int)Math.Floor(v0 * ah), 0, ah - 1);
+                int sy1 = clampInt((int)Math.Ceiling(v1 * ah), sy0 + 1, ah);
+                for (int x = px0; x <= px1; x++) {
+                    double rel = (x + 0.5) - xL;
+                    if (rel < 0 || rel >= tw) continue;
+                    int o = y * IW + x;
+                    double face0 = stripLeft ? strip : 0.0;
+                    double face1 = face0 + fw;
+                    if (fw > 0.35 && rel >= face0 && rel < face1) {
+                        double u0 = (rel - 0.5 - face0) / fw, u1 = (rel + 0.5 - face0) / fw;
+                        if (u0 < 0) u0 = 0; if (u1 > 1) u1 = 1;
+                        int sx0 = clampInt((int)Math.Floor(u0 * aw), 0, aw - 1);
+                        int sx1 = clampInt((int)Math.Ceiling(u1 * aw), sx0 + 1, aw);
+                        int sr = 0, sg = 0, sb = 0, cnt = 0;
+                        for (int yy = sy0; yy < sy1; yy++) {
+                            int row = yy * aw;
+                            for (int xx = sx0; xx < sx1; xx++) { int ai = row + xx; sr += art.R[ai]; sg += art.G[ai]; sb += art.B[ai]; cnt++; }
+                        }
+                        double vv = (yc - yT) / Hf; if (vv < 0) vv = 0; if (vv > 1) vv = 1;
+                        double br0 = (double)sr / cnt, bg0 = (double)sg / cnt, bb0 = (double)sb / cnt;
+                        double shade = 0.72 + 0.28 * ac;
+                        double r0, g0, b0;
+                        if (c >= 0) {
+                            r0 = br0 * shade; g0 = bg0 * shade; b0 = bb0 * shade;
+                        } else {
+                            double sh2 = shade * 0.90;
+                            r0 = br0 * sh2 * 0.46; g0 = bg0 * sh2 * 0.50; b0 = bb0 * sh2 * 0.68;
+                            double ux = ((rel - face0) / fw) * Wf, uy = vv * Hf;
+                            double ed = Math.Min(Math.Min(ux, Wf - ux), Math.Min(uy, Hf - uy));
+                            double er, eg, eb;
+                            if (SampleBackEmblem(ux, uy, Wf, Hf, out er, out eg, out eb)) {
+                                r0 = er * shade; g0 = eg * shade; b0 = eb * shade;
+                            } else if (ed < 1.6) {
+                                r0 = 124 * shade; g0 = 120 * shade; b0 = 186 * shade;
+                            }
+                        }
+                        if (strip > 0.35) {
+                            double edgeDist = stripLeft ? (rel - strip) : (fw - rel);
+                            if (edgeDist >= 0 && edgeDist < 1.0) { r0 += 24; g0 += 24; b0 += 32; }
+                        }
+                        cr[o] = r0; cg[o] = g0; cb[o] = b0; op[o] = true;
+                    } else if (strip > 0.05 && rel >= (stripLeft ? 0.0 : fw) && rel < (stripLeft ? strip : tw)) {
+                        double kk = (rel - (stripLeft ? 0.0 : fw)) / strip;
+                        double toward = stripLeft ? kk : (1.0 - kk);
+                        double lum = 0.72 + 0.28 * toward;
+                        if (kk < 0.34) lum *= 0.86;
+                        double vv = 0.94 + 0.08 * (1.0 - (yc - yT) / Hf);
+                        cr[o] = 196 * lum * vv; cg[o] = 192 * lum * vv; cb[o] = 240 * lum * vv; op[o] = true;
+                    }
+                }
+            }
+            UnsharpOutputDouble(cr, cg, cb, op, IW, PH, 0.55);
+            return RowsFromBraille(cr, cg, cb, op, W, H);
+        }
+    }
 }
 '@
         }
@@ -6676,6 +6895,146 @@ function Get-FallbackCoverBitmap {
     return (Get-PlaceholderBitmap -Seed $Seed)
 }
 
+function Get-WtConfiguredFontFace {
+    # Шрифт активного профиля Windows Terminal (из settings.json). Пустая строка - настройки по умолчанию (Cascadia Mono).
+    $file = ''
+    try {
+        $cands = @(
+            (Join-Path $env:LOCALAPPDATA 'Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json'),
+            (Join-Path $env:LOCALAPPDATA 'Packages\Microsoft.WindowsTerminalPreview_8wekyb3d8bbwe\LocalState\settings.json'),
+            (Join-Path $env:LOCALAPPDATA 'Microsoft\Windows Terminal\settings.json'),
+            (Join-Path $env:LOCALAPPDATA 'Microsoft\Windows Terminal\preview\settings.json')
+        )
+        foreach ($c in $cands) { if ($c -and (Test-Path -LiteralPath $c -PathType Leaf)) { $file = $c; break } }
+    } catch { $file = '' }
+    if (-not $file) { return '' }
+    try {
+        $raw = [IO.File]::ReadAllText($file, [Text.Encoding]::UTF8)
+        $raw = [regex]::Replace($raw, '(?m)^\s*//.*$', '')
+        $raw = [regex]::Replace($raw, '/\*.*?\*/', '', [Text.RegularExpressions.RegexOptions]::Singleline)
+        $raw = [regex]::Replace($raw, ',(\s*[}\]])', '$1')
+        $j = $raw | ConvertFrom-Json
+        $def = ''
+        try { if ($null -ne $j.PSObject.Properties['defaultProfile']) { $def = [string]$j.defaultProfile } } catch { }
+        $defFace = ''; $defaultsFace = ''; $otherFaces = @()
+        try {
+            if ($null -ne $j.profiles -and $null -ne $j.profiles.PSObject.Properties['defaults'] -and $null -ne $j.profiles.defaults -and $null -ne $j.profiles.defaults.PSObject.Properties['font'] -and $null -ne $j.profiles.defaults.font -and $null -ne $j.profiles.defaults.font.PSObject.Properties['face']) {
+                $defaultsFace = [string]$j.profiles.defaults.font.face
+            }
+        } catch { }
+        try {
+            if ($null -ne $j.profiles -and $null -ne $j.profiles.PSObject.Properties['list'] -and $null -ne $j.profiles.list) {
+                foreach ($pr in @($j.profiles.list)) {
+                    if ($null -eq $pr) { continue }
+                    $face = ''
+                    try { if ($null -ne $pr.PSObject.Properties['font'] -and $null -ne $pr.font -and $null -ne $pr.font.PSObject.Properties['face']) { $face = [string]$pr.font.face } } catch { $face = '' }
+                    if (-not $face) { continue }
+                    $g = ''; try { if ($null -ne $pr.PSObject.Properties['guid']) { $g = [string]$pr.guid } } catch { $g = '' }
+                    if ($def -and $g -ieq $def) { $defFace = $face } else { $otherFaces += $face }
+                }
+            }
+        } catch { }
+        if ($defFace) { return $defFace }
+        if ($defaultsFace) { return $defaultsFace }
+        return ''
+    } catch { return '' }
+}
+
+function Get-CoverGlyphMode {
+    # Текущий режим отрисовки обложек: 'braille' (2x4 точки Брайля), 'quad' (квадранты 2x2) или 'half' (полублоки ▀▄█).
+    $m = 'half'
+    try { if ($script:CoverGlyphMode) { $m = [string]$script:CoverGlyphMode } } catch { }
+    if ($m -ne 'braille' -and $m -ne 'quad') { $m = 'half' }
+    return $m
+}
+
+function Initialize-CoverGlyphMode {
+    # Выбирает максимально возможное разрешение обложек под текущий терминал и шрифт.
+    #   Windows Terminal (Cascadia Mono по умолчанию) -> Брайль 2x4 (128x128+ пикселей);
+    #   классическая консоль -> если шрифт Cascadia Mono установлен, временно переключаем консоль на него (на время работы
+    #   плеера, при выходе возвращаем исходный шрифт) и включаем Брайль; иначе - безопасные полублоки ▀▄█.
+    # Переменная RADIO_COVER_MODE=half|quad|braille задаёт режим вручную.
+    $script:CoverGlyphMode = 'half'
+    $script:CoverFontRestore = $null
+    $force = ''
+    try { $force = ([string]$env:RADIO_COVER_MODE).Trim().ToLowerInvariant() } catch { $force = '' }
+    if ($force -eq 'half' -or $force -eq 'quad' -or $force -eq 'braille') { $script:CoverGlyphMode = $force; return }
+    if ([string]$env:RADIO_QUAD_BLOCKS -eq '1') { $script:CoverGlyphMode = 'quad'; return }
+    $vt = $false
+    try { $vt = [bool]$script:VtImages } catch { $vt = $false }
+    if (-not $vt) { return }
+    if ($env:WT_SESSION) {
+        $face = ''
+        try { $face = [string](Get-WtConfiguredFontFace) } catch { $face = '' }
+        if (-not $face -or $face -match '(?i)cascadia') { $script:CoverGlyphMode = 'braille' }
+        return
+    }
+    # Классическая консоль (conhost)
+    try {
+        if (-not ('PsRadio.ConsoleFont' -as [type])) {
+            Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+namespace PsRadio {
+    public static class ConsoleFont {
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        public struct CONSOLE_FONT_INFO_EX {
+            public uint cbSize; public uint nFont; public short dwFontSizeX; public short dwFontSizeY;
+            public uint FontFamily; public uint FontWeight;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string FaceName;
+        }
+        [DllImport("kernel32.dll", SetLastError = true)] private static extern IntPtr GetStdHandle(int nStdHandle);
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)] private static extern bool GetCurrentConsoleFontEx(IntPtr h, bool max, ref CONSOLE_FONT_INFO_EX f);
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)] private static extern bool SetCurrentConsoleFontEx(IntPtr h, bool max, ref CONSOLE_FONT_INFO_EX f);
+        private static CONSOLE_FONT_INFO_EX Read() {
+            CONSOLE_FONT_INFO_EX f = new CONSOLE_FONT_INFO_EX();
+            f.cbSize = (uint)Marshal.SizeOf(typeof(CONSOLE_FONT_INFO_EX));
+            GetCurrentConsoleFontEx(GetStdHandle(-11), false, ref f);
+            return f;
+        }
+        public static string GetFaceName() {
+            try { string s = Read().FaceName; return s == null ? "" : s; } catch { return ""; }
+        }
+        public static object GetState() { try { return Read(); } catch { return null; } }
+        public static bool TrySetFont(string face) {
+            try {
+                CONSOLE_FONT_INFO_EX f = Read();
+                f.FaceName = face; f.FontFamily = 54; f.FontWeight = 400;
+                return SetCurrentConsoleFontEx(GetStdHandle(-11), false, ref f);
+            } catch { return false; }
+        }
+        public static bool RestoreState(object state) {
+            try {
+                if (!(state is CONSOLE_FONT_INFO_EX)) return false;
+                CONSOLE_FONT_INFO_EX f = (CONSOLE_FONT_INFO_EX)state;
+                f.cbSize = (uint)Marshal.SizeOf(typeof(CONSOLE_FONT_INFO_EX));
+                return SetCurrentConsoleFontEx(GetStdHandle(-11), false, ref f);
+            } catch { return false; }
+        }
+    }
+}
+'@
+        }
+        $cur = ''
+        try { $cur = [string][PsRadio.ConsoleFont]::GetFaceName() } catch { $cur = '' }
+        if ($cur -match '(?i)cascadia') { $script:CoverGlyphMode = 'braille'; return }
+        $fontFile = Join-Path $env:WINDIR 'Fonts\CascadiaMono.ttf'
+        if (Test-Path -LiteralPath $fontFile -PathType Leaf) {
+            $orig = $null
+            try { $orig = [PsRadio.ConsoleFont]::GetState() } catch { $orig = $null }
+            if ($null -ne $orig) {
+                $ok = $false
+                try { $ok = [bool][PsRadio.ConsoleFont]::TrySetFont('Cascadia Mono') } catch { $ok = $false }
+                if ($ok) {
+                    $now = ''
+                    try { $now = [string][PsRadio.ConsoleFont]::GetFaceName() } catch { $now = '' }
+                    if ($now -match '(?i)cascadia') { $script:CoverFontRestore = $orig; $script:CoverGlyphMode = 'braille'; return }
+                    try { [void][PsRadio.ConsoleFont]::RestoreState($orig) } catch { }
+                }
+            }
+        }
+    } catch { }
+}
 function Test-CoverQuadBlocks {
     # Квадранты 2x2 (▖▗▘▙▚▛▜▝▞▟) есть не во всех консольных шрифтах (например, в Consolas их нет - рисуются как "?").
     # По умолчанию 3D-обложка рисуется безопасными полублоками ▀▄█; квадранты включаются RADIO_QUAD_BLOCKS=1.
@@ -6686,9 +7045,7 @@ function Get-CoverTexture {
     # "ascii" - 160x160 с палитрой 64 цвета и дизерингом (так задумано для символьного стиля).
     param([string]$KeyBase, $Bmp, [string]$Kind)
     if (-not $script:CoverPixelCache) { $script:CoverPixelCache = @{} }
-    $quadMode = $false
-    if ($Kind -eq '3d') { $quadMode = Test-CoverQuadBlocks }
-    $pk = "$KeyBase|$Kind|q=$quadMode|hq2"
+    $pk = "$KeyBase|$Kind|hq2"
     if ($script:CoverPixelCache.ContainsKey($pk)) { return $script:CoverPixelCache[$pk] }
     if ($Kind -eq '3d' -or $Kind -eq 'pixel') { $art = [PsRadio.CoverRenderer]::MakeCoverArt($Bmp, 1024, 1024) }
     elseif ($Kind -eq 'ascii') { $art = [PsRadio.CoverRenderer]::MakePixelArt($Bmp, 160, 64) }
@@ -6700,17 +7057,23 @@ function Get-CoverTexture {
 
 function Render-CoverSlabRows {
     # Стиль "3D-обложка": вращающаяся пиксельная плитка с видимой толщиной.
-    # Обычно - безопасные полублоки ▀▄█ (любой шрифт); с RADIO_QUAD_BLOCKS=1 - квадранты 2x2 (больше пикселей).
+    # Режимы: braille (2x4 точки на знакоместо - максимальное разрешение), quad (квадранты 2x2), half (полублоки ▀▄█).
     param($Art, [int]$W, [int]$H, [int]$AngleStep = 0)
-    if (Test-CoverQuadBlocks) { $rows = [PsRadio.CoverRenderer]::RenderSlabHiRes($Art, $W, $H, $AngleStep, 48) }
+    $mode = Get-CoverGlyphMode
+    if ($mode -eq 'braille') { $rows = [PsRadio.CoverRenderer]::RenderSlabBraille($Art, $W, $H, $AngleStep, 48) }
+    elseif ($mode -eq 'quad') { $rows = [PsRadio.CoverRenderer]::RenderSlabHiRes($Art, $W, $H, $AngleStep, 48) }
     else { $rows = [PsRadio.CoverRenderer]::RenderSlab($Art, $W, $H, $AngleStep, 48) }
     return ,$rows
 }
 
 function Render-CoverPixelRows {
-    # Стиль "пиксель-арт": обложка крупными пикселями на тёмном фоне.
+    # Стиль "пиксель-арт": квадратная обложка на тёмном фоне.
+    # Режимы: braille (2x4 точки на знакоместо - максимальное разрешение), quad (квадранты 2x2), half (полублоки ▀).
     param($Art, [int]$W, [int]$H)
-    $rows = [PsRadio.CoverRenderer]::RenderPixel($Art, $W, $H)
+    $mode = Get-CoverGlyphMode
+    if ($mode -eq 'braille') { $rows = [PsRadio.CoverRenderer]::RenderPixelBraille($Art, $W, $H) }
+    elseif ($mode -eq 'quad') { $rows = [PsRadio.CoverRenderer]::RenderPixelQuad($Art, $W, $H) }
+    else { $rows = [PsRadio.CoverRenderer]::RenderPixel($Art, $W, $H) }
     return ,$rows
 }
 
@@ -6759,9 +7122,12 @@ function Get-CoverDisplayRows {
             $keyBase = [string]$ol.Key
         }
     }
-    $quadTag = ''
-    if ($style -eq '3d') { if (Test-CoverQuadBlocks) { $quadTag = '|q1' } else { $quadTag = '|q0' } }
-    $ck = "$keyBase|$W|$H|$style|$angle$quadTag"
+    $modeTag = ''
+    if ($style -ne 'ascii') {
+        $gm = Get-CoverGlyphMode
+        if ($gm -ne 'half') { $modeTag = '|m=' + $gm }
+    }
+    $ck = "$keyBase|$W|$H|$style|$angle$modeTag"
     if ($script:CoverRenderCache.ContainsKey($ck)) { return ,$script:CoverRenderCache[$ck] }
     $bmp = $null
     $ownBmp = $false
@@ -8839,6 +9205,9 @@ $script:CoverDeezerBase = 'https://api.deezer.com/search'
 if ($env:RADIO_COVER_ITUNES_BASE) { $script:CoverItunesBase = [string]$env:RADIO_COVER_ITUNES_BASE }
 if ($env:RADIO_COVER_DEEZER_BASE) { $script:CoverDeezerBase = [string]$env:RADIO_COVER_DEEZER_BASE }
 $script:CoverStyle = '3d'
+$script:CoverGlyphMode = 'half'
+$script:CoverFontRestore = $null
+$script:OrigOutputEncoding = $null
 $script:LyricsMode = $false
 $script:LyricsCache = @{}
 $script:LyricsNeedClear = $true
@@ -9085,6 +9454,15 @@ if ($script:Interactive) {
 if ($script:UseUi) {
     Initialize-ConsoleVt
     Initialize-CoverArt
+    try { Initialize-CoverGlyphMode } catch { }
+    try {
+        $gmInit = Get-CoverGlyphMode
+        if ($gmInit -eq 'braille' -or $gmInit -eq 'quad') {
+            # UTF-8 на вывод: обложки рисуются символами Брайля (U+2800..U+28FF) или квадрантами, которых нет в CP866.
+            $script:OrigOutputEncoding = [Console]::OutputEncoding
+            [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+        }
+    } catch { $script:OrigOutputEncoding = $null }
     if ('PsRadio.CoverReader' -as [type]) { $script:CoverArtReady = $true }
     try {
         $script:OrigTitle = [Console]::Title
@@ -9246,6 +9624,14 @@ try {
 }
 finally {
     if ($script:UseUi) { Close-Tray }
+    if ($script:CoverFontRestore) {
+        try { [void][PsRadio.ConsoleFont]::RestoreState($script:CoverFontRestore) } catch { }
+        $script:CoverFontRestore = $null
+    }
+    if ($script:OrigOutputEncoding) {
+        try { [Console]::OutputEncoding = $script:OrigOutputEncoding } catch { }
+        $script:OrigOutputEncoding = $null
+    }
     try {
         if ($script:Wmp) {
             $script:Wmp.controls.stop()
