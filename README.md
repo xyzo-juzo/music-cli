@@ -1,6 +1,6 @@
 # Консольный музыкальный плеер для Windows
 
-**Версия 1.7**
+**Версия 1.8**
 
 Плеер для Windows PowerShell 5.1 (консоль), который играет вашу музыку, VK Музыку и Яндекс Музыку прямо в окне консоли: с обложками (3D-обложка, арт, кассета, ASCII), текстом песни, «Моей волной», плейлистами, повтором/перемешиванием и значком в трее.
 
@@ -18,7 +18,7 @@
 
 1. Скачайте файлы репозитория в любую папку.
 2. Запустите `Radio.cmd` — он откроет плеер в Windows Terminal (если тот установлен), где обложки рисуются HD-артом через Sixel (а без Sixel — Брайлем максимального разрешения). Чтобы запустить в текущей классической консоли, задайте переменную `RADIO_NO_WT=1` или выполните `powershell.exe -STA -ExecutionPolicy Bypass -File .\Radio.ps1`.
-   Кнопка **Radio** — `Radio.vbs` рядом со скриптом (или ярлык `Radio.lnk`): запускает PowerShell напрямую без окна cmd и без привязки к пути `wt.exe` — сам находит Windows Terminal, а если его нет или он не запустился, открывает обычное окно PowerShell с плеером. Тот же режим вручную: `powershell.exe -NoLogo -NoProfile -WindowStyle Hidden -STA -ExecutionPolicy Bypass -File .\Radio.ps1 -Launch`.
+   Кнопка **Radio** — **`Radio.exe`** (или `Radio.vbs` рядом со скриптом, или ярлык `Radio.lnk`): запускает PowerShell напрямую без окна cmd и без привязки к пути `wt.exe`. `Radio.exe` сам находит Windows Terminal и открывает в нём плеер с HD-обложками; если Windows Terminal не установлен — предлагает автоматически скачать и установить его (официальный пакет Microsoft, ~41 МБ), а если установка не удалась — открывает обычное окно PowerShell с плеером. При первом запуске скачанного из интернета `Radio.exe` Windows может показать предупреждение SmartScreen («Неизвестный издатель») — нажмите «Подробнее» → «Выполнить в любом случае». Тот же режим вручную: `powershell.exe -NoLogo -NoProfile -WindowStyle Hidden -STA -ExecutionPolicy Bypass -File .\Radio.ps1 -Launch`.
 3. Для VK и Яндекс Музыки понадобятся собственные токены — см. `VK-README.txt` и `YANDEX-README.txt`.
 
 
@@ -56,8 +56,9 @@
 ## Файлы
 
 - `Radio.ps1` — сам плеер (UTF-8 с BOM);
+- `Radio.exe` — кнопка запуска (Windows Terminal + PowerShell, автопредложение установить Windows Terminal для HD-обложек);
 - `Radio.cmd` — запуск в один клик;
-- `Radio.vbs` — кнопка запуска (PowerShell без окна cmd, с автоматическим выбором Windows Terminal / PowerShell);
+- `Radio.vbs` — портируемая кнопка запуска (PowerShell без окна cmd, с автоматическим выбором Windows Terminal / PowerShell);
 - `VK-README.txt`, `YANDEX-README.txt` — как получить токены и что умеют вкладки;
 - `Covers/` — обложки по умолчанию;
 - `Music/` — папка для вашей музыки.

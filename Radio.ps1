@@ -63,11 +63,13 @@
     подстраивается под знакоместа терминала (RADIO_HD_ART=0 отключает HD-арт). Кадры HD-арта
     непрозрачные (фон = цвет терминала), поэтому при вращении и анимации новый кадр заменяет
     старый без очистки и мерцания. Radio.cmd сам открывает Windows Terminal, если он
-    установлен (RADIO_NO_WT=1 - запуск в текущей консоли). Кнопка Radio (Radio.vbs рядом
-    со скриптом или ярлык Radio.lnk) запускает Radio.ps1 -Launch: скрытый PowerShell сам
-    находит Windows Terminal (wt.exe в PATH или в %LOCALAPPDATA%\Microsoft\WindowsApps)
+    установлен (RADIO_NO_WT=1 - запуск в текущей консоли). Кнопка Radio (Radio.exe или
+    Radio.vbs рядом со скриптом, либо ярлык Radio.lnk) запускает Radio.ps1 -Launch: скрытый
+    PowerShell сам находит Windows Terminal (wt.exe в PATH или в %LOCALAPPDATA%\Microsoft\WindowsApps)
     и открывает плеер в нём, а если wt.exe недоступен - открывает обычное окно PowerShell
-    с плеером (без cmd и без ошибок с путём wt.exe).
+    с плеером (без cmd и без ошибок с путём wt.exe). Radio.exe при отсутствии Windows
+    Terminal предлагает автоматически скачать и установить официальный пакет Microsoft
+    (Windows 10 сборки 19041+ / Windows 11), чтобы HD-обложки работали у всех.
     Если Sixel недоступен (классическая консоль, старый терминал), включается запасной
     символьный режим: в Windows Terminal (Cascadia Mono) и в классической консоли с
     установленным Cascadia Mono (шрифт переключается на время работы плеера и возвращается
